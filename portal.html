@@ -61,7 +61,7 @@ if (sb) sb.auth.getSession().then(r => show(!!r.data.session));
 $('in').onclick = async () => {
   if (!sb) return; say('');
   const r = await sb.auth.signInWithPassword({email:$('em').value.trim(), password:$('pw').value});
-  if (r.error) say('Tidak bisa masuk. Periksa email, password, dan internet.'); else { $('pw').value=''; show(true); }
+  if (r.error) say('Tidak bisa masuk. Periksa email, password, dan internet.'); else { $('pw').value=''; try{ localStorage.setItem('sb_last_activity', String(Date.now())); }catch(e){} show(true); }
 };
 $('pw').onkeydown = e => { if (e.key==='Enter') $('in').click(); };
 $('out').onclick = async () => { await sb.auth.signOut({scope:'local'}); show(false); say(''); };
