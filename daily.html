@@ -10851,9 +10851,16 @@ function rofoPctCell(pct, hasTarget){
   return '<td style="text-align:right;font-weight:800;'+bg+'color:'+color+';">'+pf(pct)+'%</td>';
 }
 
+/* Link daily.html#stock (kartu "Daily Of Stock MultiBrand" di portal): hanya slide STOCK MONITORING, data sama dengan Daily Sales. */
+const STOCK_ONLY = location.hash === '#stock';
+if (STOCK_ONLY){ state.collapsed.stock = false; document.title = 'Daily Of Stock MultiBrand'; }
+window.addEventListener('hashchange', function(){ location.reload(); });
+
 function buildAppHTML(){
 
   const d = computeDerived();
+  if (STOCK_ONLY) return '<a href="portal.html" style="display:inline-block;margin:0 0 8px;color:var(--text-mid);font-weight:800;text-decoration:none;">&#8592; Menu</a>'
+    + renderHeader(d) + renderEmptyBanner() + renderStockCard(d);
   return renderHeader(d)
     + renderEmptyBanner()
     + '<div class="row1">' + renderKPI(d) + renderCategoryCard(d) + renderWeeklyCard(d) + '</div>'
