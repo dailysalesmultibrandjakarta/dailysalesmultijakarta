@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multibrand Jakarta</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13756d">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:64px 16px 24px;font-family:Arial,Helvetica,sans-serif;color:#fff;background:linear-gradient(165deg,#0f766e,#165a68 45%,#1e3a5f) fixed}
+main{width:100%;max-width:364px;text-align:center}
+.logo{width:70px;height:70px;border-radius:50%;background:#fff;color:#13756d;font-weight:800;font-size:23px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;box-shadow:0 8px 20px #0003}
+h1{font-size:18px;margin:0 0 6px}p{font-size:12px;margin:0 0 20px;opacity:.8}
+.card{display:flex;align-items:center;gap:12px;background:#fff;color:#17202a;border-radius:11px;padding:13px 14px;margin-bottom:11px;text-decoration:none;text-align:left;box-shadow:0 5px 14px #0003}
+.ic{width:35px;height:35px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.card b{display:block;font-size:13px}.card small{font-size:10px;color:#6b7280}.card i{margin-left:auto;font-style:normal;color:#9ca3af;font-size:20px}
+input,.btn{width:100%;padding:12px;border-radius:9px;border:0;font-size:16px;margin-bottom:10px}
+.btn{background:#fff;color:#13756d;font-weight:800;cursor:pointer}
+footer{font-size:10px;opacity:.8;margin-top:16px}
+button.ln{background:none;border:0;color:#fff;text-decoration:underline;font-size:10px;cursor:pointer;padding:4px}
+#back{position:fixed;left:12px;top:12px;border:1px solid #fff4;background:#fff2;color:#fff;border-radius:20px;padding:9px 14px;font-weight:700;cursor:pointer}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<button id="back" onclick="location.href='awal.html'">&#8592; Kembali</button>
+<main>
+<div class="logo">MJ</div>
+<h1>Welcome Multibrand Jakarta</h1>
+<p id="sub">Silakan masuk</p>
+<div id="login">
+<input id="em" type="email" placeholder="Email" autocomplete="username">
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+<button class="btn" id="in">Masuk</button>
+</div>
+<nav id="menu" hidden></nav>
+<div id="pwbox" hidden><input id="np" type="password" placeholder="Password baru (min. 8 karakter)" autocomplete="new-password"><button class="btn" id="save">Simpan password</button></div>
+<p id="msg" role="alert"></p>
+<footer>Multibrand Jakarta &middot; <button class="ln" id="inst">Pasang aplikasi</button><span id="acc" hidden> &middot; <button class="ln" id="chg">Ganti password</button> &middot; <button class="ln" id="out">Keluar</button></span></footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ISI LINK DASHBOARD DI SINI (yang kosong belum bisa dibuka)
+const MENU = [
+  ['📈','#fef9c3','Update Sales Multibrand Jakarta','Sales today vs target daily per toko',''],
+  ['📦','#ccfbf1','Daily Of Stock MultiBrand','Stok, DoS & saran rotasi',''],
+  ['📊','#e0e7ff','Dashboard Daily Sales','Achievement & target per toko dan kategori','index.html'],
+  ['🎯','#dbeafe','YTD & Budget','Sales YTD vs budget dan tahun lalu per TSH, toko, kategori','']
+];
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+$('menu').innerHTML = MENU.map(m => '<a class="card" href="'+(m[4]||'#')+'"'+(m[4]?'':' data-empty')+'><span class="ic" style="background:'+m[1]+'">'+m[0]+'</span><span><b>'+m[2]+'</b><small>'+m[3]+'</small></span><i>&rsaquo;</i></a>').join('');
+$('menu').onclick = e => { if (e.target.closest('[data-empty]')){ e.preventDefault(); say('Link dashboard ini belum diisi.'); } };
+let sb = null;
+try { sb = supabase.createClient("https://uhjbwnjgsntfzpyodgrz.supabase.co", "sb_publishable_vTIDrou2-E4ShGh-6Pz-rw_YE-_-2xN", {auth:{storage:sessionStorage, storageKey:'portal-session'}}); }
+catch(e){ say('Gagal memuat login. Periksa internet lalu muat ulang.'); }
+function show(on){ $('login').hidden = on; $('menu').hidden = !on; $('acc').hidden = !on; $('pwbox').hidden = true; $('sub').textContent = on ? 'Pilih dashboard yang ingin dibuka' : 'Silakan masuk'; }
+if (sb) sb.auth.getSession().then(r => show(!!r.data.session));
+$('in').onclick = async () => {
+  if (!sb) return; say('');
+  const r = await sb.auth.signInWithPassword({email:$('em').value.trim(), password:$('pw').value});
+  if (r.error) say('Tidak bisa masuk. Periksa email, password, dan internet.'); else { $('pw').value=''; show(true); }
+};
+$('pw').onkeydown = e => { if (e.key==='Enter') $('in').click(); };
+$('out').onclick = async () => { await sb.auth.signOut({scope:'local'}); show(false); say(''); };
+$('chg').onclick = () => { $('pwbox').hidden = !$('pwbox').hidden; say(''); };
+$('save').onclick = async () => {
+  if ($('np').value.length < 8) return say('Password minimal 8 karakter.');
+  const r = await sb.auth.updateUser({password:$('np').value});
+  say(r.error ? 'Gagal: '+r.error.message : 'Password berhasil diganti.');
+  if (!r.error){ $('np').value=''; $('pwbox').hidden = true; }
+};
+let prompt_ = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; });
+$('inst').onclick = () => prompt_ ? prompt_.prompt() : say('Buka menu browser, lalu pilih "Tambahkan ke layar utama".');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
