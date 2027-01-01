@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Update Sales per 2 Jam</title>
+<style>
+:root{--bg:#dde3ec;--card:#fff;--tx:#0f172a;--mu:#64748b;--g:#0b7d72;--ln:#d5dbe5;--nv:#1f2d5c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mu:#94a3b8;--g:#2dd4bf;--ln:#334155;--nv:#334a8a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--tx);font:13px system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 8px}h2{font-size:13px;color:var(--g);margin:0 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:6px 9px}
+button{cursor:pointer;font-weight:700}button.on{background:var(--g);border-color:var(--g);color:var(--card)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px;margin-bottom:10px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{padding:5px 8px;border-bottom:1px solid var(--ln);text-align:right}
+th{background:var(--nv);color:#fff}th:first-child,td:first-child{text-align:left}tfoot td{font-weight:800}
+td input{width:110px;text-align:right;padding:3px 6px}textarea{width:100%;height:180px}
+.mu{color:var(--mu)}.red{color:#dc2626;font-weight:700}
+.st th,.st td{border:1px solid var(--ln)}.st td:nth-child(2),.st th:nth-child(2){text-align:left}.st .c,.st td:first-child{text-align:center;font-weight:700}
+.st tbody tr:nth-child(even){background:rgba(100,116,139,.12)}.st tr.grp{background:#f1d6a8;color:#0f172a;font-weight:800}
+</style></head><body>
+<h1>📊 Update Sales per 2 Jam</h1>
+<p><a href="portal.html" style="color:var(--g);font-weight:700">← Kembali ke portal</a></p>
+<div class="bar">
+<input type="date" id="tgl"><select id="jam"></select><select id="tsh"></select>
+<button data-v="rekap">Rekap</button><button data-v="input">Input Kategori</button><button data-v="toko">Kelola Toko</button>
+<button id="xl">🗂 Update Master Data</button><button id="rst">🗑 Kosongkan Data</button><input type="file" id="xf" accept=".xlsx,.xls" hidden><button id="wa">📋 Salin teks WA</button><button id="exp">⬇ Backup</button><button id="imp">⬆ Gabung data</button><input type="file" id="file" accept=".json" hidden>
+</div>
+<div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const KAT=['Handphone','Accessories','Repair Contract','Operator','Laptop & CE'];
+const JAM=['10:00','12:00','14:00','16:00','18:00','20:00','22:00'];
+const KEY='sales2jam_v2';
+let S={toko:[],data:{},pos:{}},V='rekap';
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.toko)S=x}catch(e){}
+S.pos=S.pos||{};
+S.toko=S.toko.filter(t=>!/^Toko \d\.\d$/.test(t.nama));
+const addToko=n=>{if(!S.toko.some(t=>t.nama===n))S.toko.push({tsh:'Belum diatur',nama:n})};
+const G=`JAKBAR 1 · IRMAN PERMANA
+M068 & MORE RUKO KAMAL CENGKAREN;E992 2.5 KAPUK CENGKARENG;E027 DAAN MOGOT MALL;E215 GREEN SEDAYU MALL;E312 KRESEK KOSAMBI;E960 MB MENCENG RAYA;E453 RUKO DURI KOSAMBI;E381 RUKO PETA BARAT JAKBAR;E233 RUKO TAMAN SURYA JAKBAR
+JAKBAR 2 · FEBRIAN TRI WIBOWO
+M219 & MORE PURI INDAH MALL 2;E616 2.5 MERUYA ILIR;E029 LIPPO MALL PURI;E028 MAL PURI INDAH;E679 MB JOGLO RAYA;E942 MB KEMBANGAN UTARA;E875 MB POS PENGUMBEN;E514 MERUYA SELATAN;E465 RUKO KEBAYORAN LAMA;E322 RUKO MERUYA;E582 RUKO SRENGSENG;F284 !PDA.COM BY ERAFONE PURI INDAH MALL
+JAKBAR 3 · RENDY NUR SETIAWAN
+E991 2.5 KEMANGGISAN UTAMA RAYA;E508 JEMBATAN LIMA;E158 MAL CIPUTRA JAKARTA;E164 MAL TAMAN ANGGREK;F134 MALL CIPUTRA 2.5 JAKARTA;E923 MB JALAN PANJANG;E986 MB JEMBATAN BESI;E943 MB TAMAN RATU;E172 RUKO KEBON JERUK BINUS;E413 RUKO KEDOYA;E593 RUKO MANGGA BESAR;M091 !MEGASTORE CENTRAL PARK 3.0
+JAKPUS 1 · MENSI ALEXANDER
+E396 & MORE RUKO ITC ROXY MAS;E096 2 ITC ROXY MAS;F073 AGORA MALL;E113 GRAND INDONESIA;E037 LIPPO ICON GAJAH MADA;E678 MB BENDUNGAN HILIR;E281 SENAYAN CITY 3.0;E216 SENAYAN PARK MALL
+JAKPUS 2 · LUKMAN WIBOWO
+M212 & MORE RAWASARI;E047 1 ITC CEMPAKA MAS;E663 GARUDA KEMAYORAN;E137 GREEN PRAMUKA SQUARE;E038 MALL ATRIUM SENEN;E898 MB SAMANHUDI;F080 MENARA JAKARTA;E414 RUKO PERCETAKAN NEGARA;E408 RUKO SUMUR BATU;E732 SABANG JAKPUS`.split('\n');
+const norm=s=>String(s).toUpperCase().replace(/[^A-Z0-9&]/g,'');
+const BASE=[];for(let i=0;i<G.length;i+=2)G[i+1].split(';').forEach(x=>{const code=x.slice(0,4),n=x.slice(5);BASE.push({tsh:G[i],code,nama:n[0]==='!'?n.slice(1):'ERAFONE '+n})});
+const find=n=>S.toko.find(t=>norm(t.nama)===norm(n));
+// daftar sesuai gambar: TSH, kode SAP, dan urutan
+const fix=()=>{const a=BASE.map(b=>({...(find(b.nama)||b),tsh:b.tsh,code:b.code}));S.toko=a.concat(S.toko.filter(t=>!BASE.some(b=>norm(b.nama)===norm(t.nama))))};
+fix();
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Data tidak bisa disimpan di browser ini')}};
+const fmt=n=>Math.round(n).toLocaleString('id-ID');
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const tshList=()=>[...new Set(S.toko.map(t=>t.tsh))];
+const key=(j,t)=>$('tgl').value+'|'+j+'|'+t.nama;
+// data Excel bersifat akumulasi: pakai upload terakhir sampai jam j
+const snap=j=>{const h=JAM.slice(0,JAM.indexOf(j)+1).reverse().find(x=>S.pos[$('tgl').value+'|'+x]);return h?S.pos[$('tgl').value+'|'+h]:{}};
+const pos=(tokos,j,i=0)=>tokos.reduce((a,t)=>a+((snap(j)[t.nama]||[])[i]||0),0);
+const shown=()=>S.toko.filter(t=>!$('tsh').value||t.tsh===$('tsh').value);
+// jumlah per kategori dari daftar toko dan daftar jam
+const sum=(tokos,jams)=>KAT.map((_,i)=>tokos.reduce((a,t)=>a+jams.reduce((b,j)=>b+((S.data[key(j,t)]||[])[i]||0),0),0));
+const tot=a=>a.reduce((x,y)=>x+y,0);
+const upto=()=>JAM.slice(0,JAM.indexOf($('jam').value)+1);
+const row=(label,v,extra='')=>'<tr><td>'+label+'</td>'+v.map(n=>'<td>'+fmt(n)+'</td>').join('')+'<td><b>'+fmt(tot(v))+'</b></td>'+extra+'</tr>';
+const table=(first,body,foot,more='')=>'<table><thead><tr><th>'+first+'</th>'+KAT.map(k=>'<th>'+k+'</th>').join('')+'<th>Total</th>'+more+'</tr></thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table>';
+const card=(h,c)=>'<div class="card"><h2>'+h+'</h2>'+c+'</div>';
+function render(){
+  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===V));
+  const sel=$('tsh').value;
+  $('tsh').innerHTML='<option value="">Semua TSH</option>'+tshList().map(t=>'<option>'+esc(t)+'</option>').join('');
+  $('tsh').value=tshList().includes(sel)?sel:'';
+  const j=$('jam').value,L=shown();
+  if(V==='toko'){
+    $('app').innerHTML=card('Daftar toko (satu baris: TSH;Nama Toko). Bisa disalin dari Excel dua kolom.','<textarea id="list">'+esc(S.toko.map(t=>t.tsh+';'+t.nama).join('\n'))+'</textarea><button id="ok">Simpan daftar</button>');
+    $('ok').onclick=()=>{const a=$('list').value.split('\n').map(l=>l.split(/[;\t]/).map(x=>x.trim())).filter(p=>p[0]&&p[1]).map(p=>({tsh:p[0],nama:p[1]}));if(!a.length)return;S.toko=a;fix();save();V='rekap';render()};
+  }else if(V==='input'){
+    $('app').innerHTML=card('Rincian kategori (Rp) selama 2 jam sampai pukul '+j,table('Toko',L.map(t=>{const k=S.toko.indexOf(t),d=S.data[key(j,t)]||[];return '<tr><td>'+esc(t.nama)+' <span class="mu">'+esc(t.tsh)+'</span></td>'+KAT.map((_,i)=>'<td><input inputmode="numeric" data-k="'+k+'" data-i="'+i+'" value="'+(d[i]!=null?fmt(d[i]):'')+'"></td>').join('')+'<td id="r'+k+'"><b>'+fmt(tot(sum([t],[j])))+'</b></td></tr>'}).join(''),''));
+    document.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const t=S.toko[el.dataset.k],k=key(j,t),d=S.data[k]||[null,null,null,null,null],n=el.value.replace(/\D/g,'');d[el.dataset.i]=n===''?null:+n;S.data[k]=d;save();el.value=n===''?'':fmt(+n);$('r'+el.dataset.k).innerHTML='<b>'+fmt(tot(sum([t],[j])))+'</b>'});
+  }else if(!S.toko.length){
+    $('app').innerHTML=card('Belum ada data','Total Sales: <b>0</b> · Transaksi: <b>0</b> · Toko: <b>0</b><p class="mu">Pilih tanggal dan jam, lalu klik 🗂 Update Master Data dan pilih file Excel.</p>');
+  }else{
+    const U=upto(),T=tshList().filter(n=>!$('tsh').value||n===$('tsh').value);
+    const up=S.pos[$('tgl').value+'|'+j];
+    const filled=t=>up?!!up[t.nama]:!!(S.data[key(j,t)]&&S.data[key(j,t)].some(x=>x!=null));
+    const belum=L.filter(t=>!filled(t)).map(t=>esc(t.nama));
+    const tb=(first,body,foot)=>'<table><thead><tr>'+first+'</tr></thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table>';
+    const head=n=>'<th>'+n+'</th><th>Sales</th><th>Trx</th>'+KAT.map(k=>'<th>'+k+'</th>').join('');
+    const line=(label,a)=>'<tr><td>'+label+'</td><td><b>'+fmt(pos(a,j))+'</b></td><td>'+fmt(pos(a,j,1))+'</td>'+sum(a,U).map(n=>'<td>'+fmt(n)+'</td>').join('')+'</tr>';
+    const nums=a=>'<td><b>'+fmt(pos(a,j))+'</b></td><td>'+fmt(pos(a,j,1))+'</td>'+sum(a,U).map(n=>'<td>'+fmt(n)+'</td>').join('');
+    const perToko=T.map(n=>{const g=L.filter(t=>t.tsh===n);return '<tr class="grp"><td></td><td>'+esc(n)+'</td>'+nums(g)+'</tr>'+g.sort((a,b)=>pos([b],j)-pos([a],j)).map(t=>'<tr><td class="c">'+esc(t.code||'-')+'</td><td>'+esc(t.nama)+'</td>'+nums([t])+'</tr>').join('')}).join('');
+    const tren=U.map((h,i)=>'<tr><td>'+h+'</td><td>'+(S.pos[$('tgl').value+'|'+h]?fmt(pos(L,h)-(i?pos(L,U[i-1]):0)):'-')+'</td>'+sum(L,[h]).map(n=>'<td>'+fmt(n)+'</td>').join('')+'</tr>').join('');
+    $('app').innerHTML=card('Per TSH s.d. pukul '+j,tb(head('TSH'),T.map(n=>line(esc(n),L.filter(t=>t.tsh===n))).join(''),line('TOTAL',L)))
+      +card('Per toko per TSH s.d. pukul '+j+' (urut sales tertinggi)','<table class="st">'+'<thead><tr><th>SAP Code</th><th>Store Name</th><th>Sales</th><th>Trx</th>'+KAT.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+perToko+'</tbody><tfoot><tr><td></td><td>TOTAL</td>'+nums(L)+'</tr></tfoot></table>')
+      +card('Tambahan per 2 jam',tb('<th>Jam</th><th>Sales</th>'+KAT.map(k=>'<th>'+k+'</th>').join(''),tren,''))
+      +card('Belum update pukul '+j+' ('+belum.length+' toko)',belum.join(', ')||'Semua toko sudah update ✅');
+  }
+}
+JAM.forEach(j=>$('jam').add(new Option('Jam '+j,j)));
+const now=new Date();
+$('tgl').value=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$('jam').value=[...JAM].reverse().find(j=>parseInt(j)<=now.getHours())||JAM[0];
+['tgl','jam','tsh'].forEach(i=>$(i).onchange=render);
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{V=b.dataset.v;render()});
+$('xl').onclick=()=>$('xf').click();
+$('xf').onchange=async e=>{try{
+  const wb=XLSX.read(await e.target.files[0].arrayBuffer());
+  const R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]),by={};
+  let nToko=0;
+  R.forEach(r=>{let nama=String(r['Site Desc.']||'').trim();const d=r['Transaction Date'],tsh=String(r['TSH']||'').trim();if(!nama)return;
+    nama=(find(nama)||{nama}).nama;addToko(nama);nToko++;const s=find(nama);if(tsh&&!s.code)s.tsh=tsh;
+    if(d==null||r['Amount main Issuer']==null)return;
+    let tgl;if(typeof d==='number'){const c=XLSX.SSF.parse_date_code(d);tgl=c.y+'-'+String(c.m).padStart(2,'0')+'-'+String(c.d).padStart(2,'0')}else{const m=String(d).match(/(\d{2})[.\/-](\d{2})[.\/-](\d{4})/);tgl=m?m[3]+'-'+m[2]+'-'+m[1]:String(d).slice(0,10)}
+    const no=String(r['POS Number / Order Number']),retur=no.startsWith('R');
+    const a=((by[tgl]=by[tgl]||{})[nama]=by[tgl][nama]||[0,new Set()]);
+    a[0]+=(retur?-1:1)*(Number(r['Amount main Issuer'])||0);if(!retur)a[1].add(no)});
+  const days=Object.keys(by).sort();if(!nToko)throw 0;
+  if(!days.length){save();render();alert('Daftar toko diperbarui');e.target.value='';return}
+  days.forEach(d=>{const o={};for(const n in by[d]){addToko(n);o[n]=[by[d][n][0],by[d][n][1].size]}S.pos[d+'|'+$('jam').value]=o});
+  $('tgl').value=days[days.length-1];save();V='rekap';render();alert('Master data masuk untuk jam '+$('jam').value)
+}catch(err){alert('Excel tidak terbaca. Pastikan ada kolom Site Desc. (format By Payment).')}e.target.value=''};
+$('rst').onclick=()=>{if(!confirm('Hapus semua toko dan data di browser ini?'))return;S={toko:[],data:{},pos:{}};fix();save();render()};
+$('wa').onclick=()=>{const L=shown(),U=upto(),v=sum(L,U);
+  const text=['*UPDATE SALES '+$('tgl').value.split('-').reverse().join('-')+' s.d. '+$('jam').value+'*','',...KAT.map((k,i)=>v[i]?k+': '+fmt(v[i]):null).filter(Boolean),'*Total Sales: '+fmt(pos(L,$('jam').value))+'* ('+fmt(pos(L,$('jam').value,1))+' trx)','',...tshList().filter(n=>L.some(t=>t.tsh===n)).map(n=>n+': '+fmt(pos(L.filter(t=>t.tsh===n),$('jam').value)))].join('\n');
+  navigator.clipboard.writeText(text).then(()=>alert('Teks sudah disalin'),()=>prompt('Salin manual:',text))};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='sales_2jam_'+$('tgl').value+'.json';a.click()};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());x.toko.forEach(t=>{if(!S.toko.some(s=>s.tsh===t.tsh&&s.nama===t.nama))S.toko.push(t)});Object.assign(S.data,x.data);Object.assign(S.pos,x.pos||{});fix();save();render()}catch(err){alert('File tidak valid')}e.target.value=''};
+render();
+</script></body></html>
