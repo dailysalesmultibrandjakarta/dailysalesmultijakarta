@@ -11129,10 +11129,26 @@ function stkRotTag(rot, sold){ return rot>0 ? '<span class="pill" style="color:v
 const STK_T = {low:7, ok:14, high:60}; // batas DOS: <7 Kritis | 7-14 Sehat (2 minggu) | 15-60 Berlebih | >60 / tak terjual = Slow
 function stk(){ return state.stk || (state.stk = {view:'store', svsBy:'store', svb:'', win:30, cat:'', q:'', iq:'', iqArt:'', cq:'', st:'', sort:null, all:false, art:'', store:'', a:'', b:'', brand:'', cats:[], catOpen:false, catq:'', cs:[], csOpen:false, csq:'', ds:[], dsOpen:false, dsq:''}); }
 function stkSet(k,v){ if (k==='store'){ stk().art=''; applyPickedStores(v?[v]:[]); return; } const c=stk(); c[k]=v; if(k!=='all') c.all=false; if(k!=='art') c.art=''; render(); }
-function stkKpiStatus(st){ // klik KPI "SKU Kritis / Slow" -> buka tab DOS Barang terfilter status tsb
-  const c = stk(); c.view='dos'; c.sts=[st]; c.q=''; c.store=''; c.art=''; c.all=false;
-  c.sort = st==='KH' ? {k:'dos',dir:1} : {k:'qty',dir:-1}; // Kritis: DOS terkecil dulu; Slow: stok terbanyak dulu
+function stkKpiStatus(st){ // klik kartu status -> tab DOS Barang (gabungan) terfilter; klik lagi = batal
+  const c = stk(), on = c.view==='dos' && (c.sts||[])[0]===st;
+  c.view='dos'; c.sts = on ? [] : [st]; c.dosMode = on ? '' : 'all'; c.q=''; c.art=''; c.all=false;
+  c.sort = on ? null : (st==='KH' ? {k:'dos',dir:1} : {k:'qty',dir:-1}); // Kritis: DOS terkecil dulu; lainnya: stok terbanyak dulu
   render();
+}
+function stkStatusCards(){ // jumlah SKU per status, dasar hitungnya sama dengan daftar di tab DOS Barang
+  const c = stk(), D = stkData(stkWin()); if (!D) return '';
+  const keys = Object.keys(D.scope), ds = (c.ds||[]).filter(function(n){ return n in D.scope; });
+  const es = c.store || (keys.length===1 ? keys[0] : '') || (ds.length===1 ? ds[0] : '');
+  let list = D.arts;
+  if (es) list = D.items.concat(D.noStock||[]).filter(function(r){ return r.d===es; });
+  else if (ds.length){ const m = {}; D.items.forEach(function(r){ if (ds.indexOf(r.d)<0) return; const a = m[r.art] || (m[r.art] = {qty:0, sold:0}); a.qty += r.qty; a.sold += r.sold; }); list = Object.keys(m).map(function(k){ return m[k]; }); }
+  const n = {};
+  list.forEach(function(r){ let x = stkInfo(r.qty, r.sold, D.days).s; if (x==='Kritis'||x==='Habis') x='KH'; n[x] = (n[x]||0)+1; });
+  const cards = [['KH','Kritis / Habis','var(--red)','DOS < '+STK_T.low+' hari'],['Sehat','Sehat','var(--green)','DOS '+STK_T.low+'–'+STK_T.ok+' hari'],['Berlebih','Berlebih','var(--yellow)','DOS '+(STK_T.ok+1)+'–'+STK_T.high+' hari'],['Slow','Slow','var(--blue)','DOS > '+STK_T.high+' hari'],['Tak bergerak','Tidak Bergerak','var(--muted)','Tidak ada penjualan']];
+  return '<div class="stk-kpis">'+cards.map(function(x){
+    const on = c.view==='dos' && (c.sts||[])[0]===x[0];
+    return '<button type="button" class="stk-kpi" aria-pressed="'+on+'" onclick="stkKpiStatus(\''+x[0]+'\')" title="Klik untuk filter, klik lagi untuk batal" style="cursor:pointer;text-align:left;font:inherit;color:inherit;border-top:3px solid '+x[2]+';'+(on?'border-color:'+x[2]+';box-shadow:0 0 0 2px '+x[2]+';':'')+'"><div class="stk-kl">'+(on?'✓ ':'')+x[1]+'</div><div class="stk-kv" style="color:'+x[2]+'">'+fmt(n[x[0]]||0)+' <span style="font-size:11px;">SKU</span></div><div class="stk-kl">'+x[3]+'</div></button>';
+  }).join('')+'</div>';
 }
 
 /* ===== Filter Category_Name (Stok per Toko): klasifikasi SKU di tiap toko =====
@@ -11164,7 +11180,6 @@ function stkCatMenu(e){ if(e) e.stopPropagation(); const c=stk(); c.catOpen=!c.c
 function stkCatClear(e){ if(e) e.stopPropagation(); const c=stk(); c.cats=[]; c.all=false; render(); }
 document.addEventListener('click', function(e){
   const c = state.stk; if (c && c.catOpen && !e.target.closest('[data-menu="stkcat"]')){ c.catOpen = false; render(); }
-  if (c && c.stOpen && !e.target.closest('[data-menu="stkst"]')){ c.stOpen = false; render(); }
   if (c && c.csOpen && !e.target.closest('[data-menu="stkcs"]')){ c.csOpen = false; render(); }
   if (c && c.dsOpen && !e.target.closest('[data-menu="stkds"]')){ c.dsOpen = false; render(); }
 });
@@ -11555,7 +11570,7 @@ function stkViewDosTsh(D, groups){
   const head = '<tr>'+['Area / Toko','SKU','Stok','Terjual ('+D.days+' hr)','DOS','Status','SKU Kritis','SKU Slow','Unit Berlebih'].map(function(t,i){ return '<th style="text-align:'+(i===0?'left':(i===5?'center':'right'))+';">'+t+'</th>'; }).join('')+'</tr>';
   return stkTshBar('tsh')
     +'<div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px;"><table class="stk-tbl">'+head+body+'</table></div>'
-    +'<div class="empty-note x-note">💡 Klik area → klik toko untuk melihat stok dan sarannya. <b>Saran</b> mendahulukan toko satu area; nama area ditulis bila tokonya dari area lain. Target stok = '+stkTgt()+' hari penjualan. SKU Kritis/Slow di tabel ini dihitung per toko (termasuk yang stoknya habis), sedangkan kartu di atas menghitung gabungan semua toko.</div>';
+    +'<div class="empty-note x-note">💡 Klik area → klik toko untuk melihat stok dan sarannya. <b>Saran</b> mendahulukan toko satu area; nama area ditulis bila tokonya dari area lain. Target stok = '+stkTgt()+' hari penjualan. SKU Kritis/Slow di tabel ini dihitung per toko (termasuk yang stoknya habis), sedangkan kartu status di atas menghitung gabungan semua toko.</div>';
 }
 function stkViewDos(D){
   const c = stk(), q = c.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -11643,19 +11658,6 @@ function stkArtDetail(D, art, span){
   const tb = its.map(function(x){ const i = stkInfo(x.qty, x.sold, D.days);
     return '<tr><td style="text-align:left;">'+stkEsc(x.d)+'</td><td>'+stkEsc(D.scope[x.d])+'</td><td style="font-weight:800;">'+fmt(x.qty)+'</td><td>'+fmt(x.sold)+'</td>'+stkDosCell(i)+'<td style="text-align:left;">'+stkRotTag(stkRot(x.qty, x.sold, D.days), x.sold)+'</td></tr>'; }).join('');
   return '<tr><td colspan="'+span+'" style="padding:6px 8px 10px 24px;background:var(--sub);text-align:left;"><div style="font-size:11px;font-weight:800;color:var(--green);margin-bottom:4px;">Tersedia di '+its.length+' toko (urut stok terbanyak)</div><table class="stk-tbl"><tr><th style="text-align:left;">Toko</th><th>Area</th><th>Stok</th><th>Terjual</th><th>DOS</th><th>Status</th><th style="text-align:left;">Keterangan</th></tr>'+tb+'</table></td></tr>';
-}
-/* Filter Status (tab DOS Barang), bisa pilih lebih dari satu; nilainya sama dengan kolom Status. */
-const STK_STS = [['KH','Kritis / Habis'],['Sehat','Sehat'],['Berlebih','Berlebih'],['Slow','Slow'],['Tak bergerak','Tak Bergerak']];
-function stkStToggle(enc){ const c=stk(), n=decodeURIComponent(enc); c.sts=c.sts||[]; const i=c.sts.indexOf(n); if (i>=0) c.sts.splice(i,1); else c.sts.push(n); c.all=false; render(); }
-function stkStMenu(e){ if(e) e.stopPropagation(); const c=stk(); c.stOpen=!c.stOpen; render(); }
-function stkStClear(e){ if(e) e.stopPropagation(); const c=stk(); c.sts=[]; c.all=false; render(); }
-function stkStDropdown(){
-  const c = stk(), sel = c.sts||[];
-  const lab = !sel.length ? 'Semua' : sel.length>1 ? sel.length+' status dipilih' : STK_STS.filter(function(x){ return x[0]===sel[0]; })[0][1];
-  let h = '<span class="stk-catdd" data-menu="stkst"><button type="button" class="stk-catbtn" onclick="stkStMenu(event)" title="Filter barang berdasarkan Status">Status: <b>'+lab+'</b> <span>'+(c.stOpen?'▴':'▾')+'</span></button>';
-  if (c.stOpen) h += '<div class="stk-catpanel">' + STK_STS.map(function(x){ return '<div class="stk-catopt'+(sel.indexOf(x[0])>=0?' on':'')+'" onclick="stkStToggle(\''+encodeURIComponent(x[0])+'\')"><span class="bx"></span><span>'+x[1]+'</span></div>'; }).join('')
-    + (sel.length ? '<div style="text-align:right;margin-top:4px;"><a href="#" onclick="stkStClear(event);return false;" style="color:var(--red);font-size:11px;font-weight:800;">✕ Hapus pilihan</a></div>' : '') + '</div>';
-  return h+'</span>';
 }
 function stkCatDropdown(D){
   const c = stk(), cnt = {}, seen = {};
@@ -11969,7 +11971,7 @@ function renderStockCard(d){
   const key = 'stock', c = stk();
   const D = stkData((c.view==='dos'||c.view==='svs') ? stkWin() : 0);
   stkSyncStore();
-  const tabs = [['store','🏬 Stok per Toko'],['dos','📦 DOS Barang'],['svs','📈 Sales vs Stock'],['aging','⏳ AGING'],['cmp','⚖️ Komparasi Toko']].map(function(t){ return '<button class="stk-tab'+(c.view===t[0]?' on':'')+'" onclick="stkSet(\'view\',\''+t[0]+'\')">'+t[1]+'</button>'; }).join('')+(c.view==='cmp'&&D?stkCsDropdown(D):'')+(D?(stk().view==='dos'?stkStDropdown():stkCatDropdown(D)):'');
+  const tabs = [['store','🏬 Stok per Toko'],['dos','📦 DOS Barang'],['svs','📈 Sales vs Stock'],['aging','⏳ AGING'],['cmp','⚖️ Komparasi Toko']].map(function(t){ return '<button class="stk-tab'+(c.view===t[0]?' on':'')+'" onclick="stkSet(\'view\',\''+t[0]+'\')">'+t[1]+'</button>'; }).join('')+(c.view==='cmp'&&D?stkCsDropdown(D):'')+(D&&stk().view!=='dos'?stkCatDropdown(D):'');
   let body;
   const upBtn = state.locked ? '' : '<button class="stk-tab" onclick="triggerStockUpload()" title="Upload master data stock (Stock.xlsx)">📤 Upload Stock</button>';
   if (!D) body = '<div class="empty-note x-note">Master data stock belum ada. Upload file <b>Stock.xlsx</b> ke folder/repo yang sama dengan dashboard (kolom: Article, Article Description, Plant, Name 1, Brand Name, Batch, Quantity, SN Fisik)'+(state.locked?'':' atau klik <b>📤 Upload Stock</b>')+', lalu muat ulang.</div>'+(upBtn?'<div class="stk-bar">'+upBtn+'</div>':'');
@@ -11977,8 +11979,6 @@ function renderStockCard(d){
     const sum = function(a,k){ return a.reduce(function(x,r){ return x+r[k]; },0); };
     const qD = sum(D.stores,'qD'), qA = sum(D.stores,'qA'), sD = sum(D.stores,'sD'), sA = sum(D.stores,'sA');
     const iD = stkInfo(qD,sD,D.days), iA = stkInfo(qA,sA,D.days);
-    const kritis = D.arts.filter(function(r){ const i=stkInfo(r.qty,r.sold,D.days); return i.s==='Kritis'||i.s==='Habis'; }).length;
-    const slow = D.arts.filter(function(r){ return stkInfo(r.qty,r.sold,D.days).s==='Slow'; }).length;
     const kp = function(l,v,col){ return '<div class="stk-kpi"><div class="stk-kl">'+l+'</div><div class="stk-kv"'+(col?' style="color:'+col+'"':'')+'>'+v+'</div></div>'; };
     const sel = function(k,opts,v){ return '<select class="stk-in" onchange="stkSet(\''+k+'\',this.value===\'\'?\'\':(isNaN(this.value)?this.value:+this.value))">'+opts.map(function(o){ return '<option value="'+o[0]+'"'+(String(o[0])===String(v)?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'; };
     const ctl = ''+sel('brand',[['',(c.view==='aging'&&stkAgCat(c)==='D')?'Semua brand HP':'Semua brand']].concat(D.brands.map(function(b){ return [stkEsc(b), stkEsc(b)]; })),stkEsc(c.brand||''))+(c.view==='aging' ? sel('agCat',[['','Semua kategori'],['D','Device (handphone)'],['A','Aksesoris & lain']],stkAgCat(c)) : sel('cat',[['','Semua kategori'],['D','Device'],['A','Aksesoris & lain']],c.cat))
@@ -11986,7 +11986,7 @@ function renderStockCard(d){
     const luD = D.S.date || D.end, luDMY = luD ? luD.split('-').reverse().join('-') : '–';
     const luTxt = luDMY + (D.S.date ? ' · ' + D.S.date + (D.S.time ? ' ' + D.S.time : '') : '');
     const luKpi = '<div class="stk-kpi stk-lu"><div class="stk-kl">LAST UPDATE</div><div class="stk-kv">'+luTxt+'</div></div>';
-    body = '<div class="stk-kpis">'+luKpi+kp('Total Stok',fmt(qD+qA)+' unit')+kp('Toko / SKU',D.stores.length+' / '+fmt(D.arts.length))+kp('DOS Device',iD.dos==null?'–':pf(iD.dos)+' hr',iD.c)+kp('DOS Aksesoris',iA.dos==null?'–':pf(iA.dos)+' hr',iA.c)+((c.view==='dos'||c.view==='svs') ? kp('Sales vs Stock','<span style="color:'+stkSvs(qD,sD).c+';">Device '+stkSvs(qD,sD).t+'</span>'+(c.view==='svs'?'':' · <span style="color:'+stkSvs(qA,sA).c+';">Aks. '+stkSvs(qA,sA).t+'</span>')+'') : '')+kp('SKU Kritis / Slow','<span onclick="stkKpiStatus(\'KH\')" title="Klik untuk lihat daftar SKU Kritis" style="cursor:pointer;text-decoration:underline dotted;">'+kritis+'</span> / <span onclick="stkKpiStatus(\'Slow\')" title="Klik untuk lihat daftar SKU Slow" style="cursor:pointer;text-decoration:underline dotted;color:var(--blue);">'+slow+'</span>',kritis?'var(--red)':null)+'</div>'
+    body = '<div class="stk-kpis">'+luKpi+kp('Total Stok',fmt(qD+qA)+' unit')+kp('Toko / SKU',D.stores.length+' / '+fmt(D.arts.length))+kp('DOS Device',iD.dos==null?'–':pf(iD.dos)+' hr',iD.c)+kp('DOS Aksesoris',iA.dos==null?'–':pf(iA.dos)+' hr',iA.c)+((c.view==='dos'||c.view==='svs') ? kp('Sales vs Stock','<span style="color:'+stkSvs(qD,sD).c+';">Device '+stkSvs(qD,sD).t+'</span>'+(c.view==='svs'?'':' · <span style="color:'+stkSvs(qA,sA).c+';">Aks. '+stkSvs(qA,sA).t+'</span>')+'') : '')+'</div>'+stkStatusCards()
       +'<div class="stk-bar stk-one'+(c.view==='cmp'?' stk-cmprow':'')+'">'+tabs+(c.view==='dos'?'<label class="stk-in" style="display:inline-flex;align-items:center;gap:6px;width:auto;font-weight:800;">🎯 DOS <input type="number" min="1" max="365" inputmode="numeric" data-focuskey="stktgt" value="'+(STK_TGT||'')+'" placeholder="isi" onchange="stkSetTarget(this.value)" style="width:64px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text-strong);font:inherit;padding:2px 6px;"> hari</label>':'')+upBtn+ctl+(c.view==='cmp'&&D?stkCmpCtl(D):'')+'</div>'+(c.view==='store'?stkViewStore(D):c.view==='dos'?stkViewDos(D):c.view==='svs'?stkViewSvs(D):c.view==='aging'?stkViewAging(D):stkViewCmp(D))
       +'<div class="empty-note x-note">Sumber stok: <b>'+stkEsc(D.S.src||'sheet Stock')+'</b> · Stok per '+formatDateLabelShort(D.S.date||D.end)+(D.S.date?'':' (mengikuti transaksi terakhir)')+' · penjualan '+formatDateLabelShort(D.start)+' – '+formatDateLabelShort(D.end)+' ('+D.days+' hari) · DOS = stok ÷ rata-rata jual per hari'+((c.view==='dos'||c.view==='svs')?' · tab DOS Barang / Sales vs Stock dihitung dari penjualan '+D.days+' hari · <b>Sales vs Stock</b> = Terjual '+D.days+' hari &divide; Stok sekarang (&ge;100% = penjualan sudah melebihi stok; &lt;100% = stok lebih besar dari penjualan) · <b>Rotasi</b> = toko yang stoknya lebih dari kebutuhan '+stkTgt()+' hari penjualan (angka = unit kelebihan yang bisa dipindah ke toko lain; barang tak terjual = seluruh stok)':'')+' · ikut filter Area/Channel/Toko di atas.</div>';
   }
