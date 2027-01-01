@@ -10885,6 +10885,14 @@ function currentBgColor(){
 // Di salinan (clone) yang di-capture, nilai warna seperti itu diubah ke rgba() lewat canvas 1px.
 function sanitizeCaptureColors(root){
   try{
+    root.querySelectorAll('input[data-focuskey="stktgt"], input[data-focuskey="stkdosq"], input.stk-in').forEach(function(el){
+      const t = el.ownerDocument.createElement('span');
+      t.textContent = el.value || (el.type==='number' ? '-' : '');
+      if (el.type==='number') t.style.cssText = 'display:inline-block;min-width:32px;text-align:center;';
+      if (el.value || el.type==='number') el.replaceWith(t); else el.remove();
+    });
+  }catch(e){}
+  try{
     const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     const cx = cv.getContext('2d', {willReadFrequently:true});
     const bad = /color-mix\(|color\(|oklch\(|oklab\(|lab\(|lch\(|light-dark\(/;
@@ -11425,12 +11433,66 @@ function stkTshBar(mode){
 }
 function stkOpenArea(enc){ const c=stk(), k=decodeURIComponent(enc); c.openArea = c.openArea===k ? '' : k; c.openStore=''; c.all=false; render(); }
 function stkOpenStore(enc){ const c=stk(), d=decodeURIComponent(enc); c.openStore = c.openStore===d ? '' : d; c.all=false; render(); }
+/* Rencana pemindahan stok antar toko, per barang. Penerima = toko yang stoknya di bawah target (Kritis/Habis didahulukan),
+   pemberi = toko yang stoknya lebih (stkRot). Toko satu area didahulukan, baru area lain. Satu unit hanya disarankan sekali. */
+function stkPlan(D){
+  const arts = {}, plan = {};
+  D.items.concat(D.noStock||[]).forEach(function(r){
+    const a = arts[r.art] || (arts[r.art] = {give:[], take:[]});
+    const area = racingAreaOf(r.d), u = stkRot(r.qty, r.sold, D.days);
+    if (u>0) a.give.push({d:r.d, area:area, left:u});
+    else if (r.sold>0){
+      const need = Math.ceil(r.sold/D.days*stkTgt()) - r.qty;
+      if (need>0) a.take.push({d:r.d, area:area, left:need, urgent:stkNeed(r.qty, r.sold, D.days)>0, dos:r.qty/(r.sold/D.days)});
+    }
+  });
+  const put = function(d, art){ return plan[d+'|'+art] || (plan[d+'|'+art] = {from:[], to:[]}); };
+  Object.keys(arts).forEach(function(art){
+    const a = arts[art]; if (!a.give.length || !a.take.length) return;
+    a.take.sort(function(x,y){ return (y.urgent-x.urgent) || (x.dos-y.dos) || x.d.localeCompare(y.d); });
+    [true,false].forEach(function(urgent){
+      [true,false].forEach(function(same){
+        a.take.forEach(function(t){
+          if (t.urgent!==urgent || t.left<=0) return;
+          a.give.filter(function(g){ return g.left>0 && (g.area===t.area)===same; }).sort(function(x,y){ return y.left-x.left; }).forEach(function(g){
+            const q = Math.min(g.left, t.left); if (q<=0) return;
+            g.left -= q; t.left -= q;
+            put(t.d, art).from.push({d:g.d, area:g.area, q:q, same:same});
+            put(g.d, art).to.push({d:t.d, area:t.area, q:q, same:same});
+          });
+        });
+      });
+    });
+  });
+  return plan;
+}
+function stkMoveList(label, list, color){
+  return '<div style="font-weight:800;color:'+color+';">'+label+'</div>'+list.map(function(m){
+    return '<div style="white-space:nowrap;"><b>'+fmt(m.q)+' unit</b> · '+stkEsc(m.d)+(m.same?'':' <i style="color:var(--muted);">('+stkEsc(m.area)+')</i>')+'</div>';
+  }).join('');
+}
+function stkAdvice(D, r, plan){
+  const p = plan[r.d+'|'+r.art] || {from:[], to:[]};
+  const need = stkNeed(r.qty, r.sold, D.days), extra = stkRot(r.qty, r.sold, D.days);
+  const sum = function(a){ return a.reduce(function(x,m){ return x+m.q; },0); };
+  if (p.from.length){
+    const short = need - sum(p.from);
+    return stkMoveList('⬅️ Ambil dari', p.from, need?'var(--red)':'var(--green)')+(short>0?'<div style="color:var(--muted);">Sisa '+fmt(short)+' unit: minta ke gudang</div>':'');
+  }
+  if (p.to.length){
+    const rest = extra - sum(p.to);
+    return stkMoveList('➡️ Kirim ke', p.to, 'var(--yellow)')+(rest>0?'<div style="color:var(--muted);">Sisa lebih '+fmt(rest)+' unit: belum ada toko yang butuh</div>':'');
+  }
+  if (need) return '<span style="color:var(--red);font-weight:800;">Minta ke gudang '+fmt(need)+' unit</span><div style="color:var(--muted);">Tidak ada toko yang stoknya lebih</div>';
+  if (extra) return '<span style="color:var(--yellow);font-weight:800;">Usul retur gudang '+fmt(extra)+' unit</span><div style="color:var(--muted);">Belum ada toko yang butuh</div>';
+  return '<span style="color:var(--muted);">Stok cukup</span>';
+}
 function stkTshGroups(D){
   if (!(state.raw && state.raw.areaByStore)) return null;
   const c = stk(), q = c.q.toLowerCase().split(/\s+/).filter(Boolean);
   const pick = (c.ds||[]).filter(function(n){ return n in D.scope; }), g = {};
   const blank = function(){ return {qty:0, sold:0, rot:0, kritis:0, slow:0, sku:0}; };
-  stkItems(D).forEach(function(r){
+  stkItems(D).concat(D.noStock||[]).forEach(function(r){ // termasuk barang yang stoknya habis tetapi ada penjualan
     if (pick.length && pick.indexOf(r.d)<0) return;
     const t = (r.name+' '+r.brand).toLowerCase(); if (q.some(function(w){ return t.indexOf(w)<0; })) return;
     const k = racingAreaOf(r.d);
@@ -11446,48 +11508,54 @@ function stkTshGroups(D){
   return Object.keys(g).sort(function(a,b){ return a.localeCompare(b,'id',{numeric:true}); }).map(function(k){
     const o = g[k], arts = Object.keys(o.arts);
     o.sku = arts.length;
-    arts.forEach(function(a){ const x = stkInfo(o.arts[a].qty, o.arts[a].sold, D.days).s; if (x==='Kritis'||x==='Habis') o.kritis++; else if (x==='Slow') o.slow++; });
+    // SKU Kritis/Slow area = jumlah dari toko-tokonya, supaya cocok dengan baris toko di bawahnya
+    Object.keys(o.stores).forEach(function(d){ o.kritis += o.stores[d].kritis; o.slow += o.stores[d].slow; });
     return o;
   });
 }
-function stkStoreItems(D, st){
+function stkStoreItems(D, st, plan){
   const c = stk();
   const src = st.items.filter(function(r){
     if (!(c.sts||[]).length) return true;
     const x = stkInfo(r.qty, r.sold, D.days).s; return c.sts.indexOf((x==='Kritis'||x==='Habis') ? 'KH' : x)>=0;
   });
-  const rows = stkSorted(src, 'qty', {name:function(r){return r.name;}, brand:function(r){return r.brand;}, qty:function(r){return r.qty;}, sold:function(r){return r.sold;}, pd:function(r){return r.sold;},
-    svs:function(r){ return stkSvs(r.qty,r.sold).p; }, dos:function(r){ const i=stkInfo(r.qty,r.sold,D.days); return i.dos==null?1e9:i.dos; }, st:function(r){ return stkInfo(r.qty,r.sold,D.days).s; }, rot:function(r){ return stkRot(r.qty,r.sold,D.days); }});
-  const cols = [{k:'name',t:'Barang',l:1},{k:'brand',t:'Brand',l:1},{k:'qty',t:'Stok'},{k:'sold',t:'Terjual ('+D.days+' hr)'},{k:'svs',t:'Sales vs Stock'},{k:'pd',t:'Jual/hari'},{k:'dos',t:'DOS'},{k:'st',t:'Status'},{k:'rot',t:'Keterangan',l:1}];
-  const shown = c.all ? rows.length : 150;
+  // urutan awal: yang perlu diisi dulu (DOS terkecil), lalu yang berlebih (unit terbanyak), lalu sisanya
+  const rank = function(r){ return stkNeed(r.qty, r.sold, D.days) ? 0 : (stkRot(r.qty, r.sold, D.days) ? 1 : 2); };
+  const dosOf = function(r){ const i = stkInfo(r.qty, r.sold, D.days); return i.dos==null ? 1e9 : i.dos; };
+  const rows = c.sort ? stkSorted(src, 'qty', {name:function(r){return r.name;}, qty:function(r){return r.qty;}, sold:function(r){return r.sold;}, dos:dosOf, st:function(r){ return stkInfo(r.qty,r.sold,D.days).s; }})
+    : src.slice().sort(function(a,b){ const x=rank(a), y=rank(b); if (x!==y) return x-y; return x===0 ? dosOf(a)-dosOf(b) : stkRot(b.qty,b.sold,D.days)-stkRot(a.qty,a.sold,D.days); });
+  const nNeed = src.filter(function(r){ return rank(r)===0; }).length, nExtra = src.filter(function(r){ return rank(r)===1; }).length;
+  const head = '<tr>'+[['name','Barang','left'],['qty','Stok','right'],['sold','Terjual ('+D.days+' hr)','right'],['dos','DOS','right'],['st','Status','center'],['','Saran','left']].map(function(h){
+    return '<th style="text-align:'+h[2]+';'+(h[0]?'cursor:pointer;':'')+'"'+(h[0]?' onclick="stkSort(\''+h[0]+'\')"':'')+'>'+h[1]+(c.sort&&h[0]&&c.sort.k===h[0]?(c.sort.dir<0?' ▼':' ▲'):'')+'</th>'; }).join('')+'</tr>';
+  const shown = c.all ? rows.length : 100;
   const tb = rows.slice(0,shown).map(function(r){
-    const need = stkNeed(r.qty, r.sold, D.days);
-    const note = need ? '<span class="pill" style="color:var(--red);border:1px solid var(--red);white-space:nowrap;">🆘 NEED STOK · butuh '+fmt(need)+'</span>' : stkRotTag(stkRot(r.qty, r.sold, D.days), r.sold);
-    return '<tr><td style="text-align:left;">'+stkEsc(r.name)+'</td><td style="text-align:left;">'+stkEsc(r.brand)+'</td><td>'+fmt(r.qty)+'</td><td>'+fmt(r.sold)+'</td>'+stkSvsCell(r.qty, r.sold)+'<td>'+pf(r.sold/D.days)+'</td>'+stkDosCell(stkInfo(r.qty, r.sold, D.days))+'<td style="text-align:left;">'+note+'</td></tr>';
+    return '<tr><td style="text-align:left;"><b>'+stkEsc(r.name)+'</b><div style="font-size:10.5px;color:var(--muted);">'+stkEsc(r.brand)+'</div></td><td>'+fmt(r.qty)+'</td><td>'+fmt(r.sold)+'</td>'+stkDosCell(stkInfo(r.qty, r.sold, D.days))+'<td style="text-align:left;line-height:1.5;">'+stkAdvice(D, r, plan)+'</td></tr>';
   }).join('');
-  return '<div style="font-weight:800;margin:4px 0 6px;text-align:left;">📦 Stok di '+stkEsc(st.d)+' ('+fmt(rows.length)+' barang)</div>'
-    +'<div class="stk-scroll"><table class="stk-tbl">'+stkTh(cols)+tb+'</table></div>'+stkMore(rows.length, shown);
+  const chip = function(t, col){ return '<span class="pill" style="color:'+col+';border:1px solid '+col+';">'+t+'</span>'; };
+  return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px;text-align:left;"><b>📦 '+stkEsc(st.d)+'</b>'+chip('🆘 Perlu diisi: '+fmt(nNeed)+' barang','var(--red)')+chip('🔄 Berlebih: '+fmt(nExtra)+' barang','var(--yellow)')+'</div>'
+    +'<div class="stk-scroll"><table class="stk-tbl stk-area-item">'+head+tb+'</table></div>'+stkMore(rows.length, shown);
 }
 function stkViewDosTsh(D, groups){
   const c = stk();
   if (!groups.length) return stkTshBar('tsh')+'<div class="empty-note x-note">Tidak ada barang yang cocok dengan pencarian/filter.</div>';
   const enc = function(v){ return encodeURIComponent(v).replace(/'/g,'%27'); };
-  const cells = function(o){ return '<td>'+fmt(o.sku)+'</td><td>'+fmt(o.qty)+'</td><td>'+fmt(o.sold)+'</td>'+stkSvsCell(o.qty, o.sold)+'<td>'+pf(o.sold/D.days)+'</td>'+stkDosCell(stkInfo(o.qty, o.sold, D.days))+'<td style="color:var(--red);font-weight:800;">'+fmt(o.kritis)+'</td><td style="color:var(--blue);font-weight:800;">'+fmt(o.slow)+'</td><td>'+fmt(o.rot)+'</td>'; };
+  const plan = c.openStore ? stkPlan(D) : {};
+  const cells = function(o){ return '<td>'+fmt(o.sku)+'</td><td>'+fmt(o.qty)+'</td><td>'+fmt(o.sold)+'</td>'+stkDosCell(stkInfo(o.qty, o.sold, D.days))+'<td style="color:var(--red);font-weight:800;">'+fmt(o.kritis)+'</td><td style="color:var(--blue);font-weight:800;">'+fmt(o.slow)+'</td><td>'+fmt(o.rot)+'</td>'; };
   let body = '';
   groups.forEach(function(o){
     const open = c.openArea===o.k, names = Object.keys(o.stores).sort(function(a,b){ return a.localeCompare(b); });
-    body += '<tr style="cursor:pointer;" onclick="stkOpenArea(\''+enc(o.k)+'\')"><td style="text-align:left;font-weight:800;color:var(--green);">'+(open?'▾ ':'▸ ')+stkEsc(o.k)+'</td><td>'+names.length+'</td>'+cells(o)+'</tr>';
+    body += '<tr style="cursor:pointer;background:var(--sub);" onclick="stkOpenArea(\''+enc(o.k)+'\')"><td style="text-align:left;"><b style="color:var(--green);font-size:13px;">'+(open?'▾ ':'▸ ')+stkEsc(o.k)+'</b> <span style="color:var(--muted);font-size:10.5px;">'+names.length+' toko</span></td>'+cells(o)+'</tr>';
     if (!open) return;
     names.forEach(function(d){
       const st = o.stores[d], on = c.openStore===d;
-      body += '<tr style="cursor:pointer;background:var(--sub);" onclick="stkOpenStore(\''+enc(d)+'\')"><td style="text-align:left;padding-left:26px;font-weight:700;">'+(on?'▾ ':'▸ ')+stkEsc(d)+'</td><td></td>'+cells(st)+'</tr>';
-      if (on) body += '<tr><td colspan="12" style="padding:8px 8px 14px 26px;">'+stkStoreItems(D, st)+'</td></tr>';
+      body += '<tr style="cursor:pointer;" onclick="stkOpenStore(\''+enc(d)+'\')"><td style="text-align:left;padding-left:28px;'+(on?'font-weight:800;':'')+'">'+(on?'▾ ':'▸ ')+stkEsc(d)+'</td>'+cells(st)+'</tr>';
+      if (on) body += '<tr><td colspan="9" style="padding:10px 10px 16px 28px;border-left:4px solid var(--green);">'+stkStoreItems(D, st, plan)+'</td></tr>';
     });
   });
-  const head = '<tr>'+['Area / Toko','Toko','SKU','Stok','Terjual ('+D.days+' hr)','Sales vs Stock','Jual/hari','DOS','Status','SKU Kritis','SKU Slow','Bisa Rotasi'].map(function(t,i){ return '<th style="text-align:'+(i?'right':'left')+';">'+t+'</th>'; }).join('')+'</tr>';
+  const head = '<tr>'+['Area / Toko','SKU','Stok','Terjual ('+D.days+' hr)','DOS','Status','SKU Kritis','SKU Slow','Unit Berlebih'].map(function(t,i){ return '<th style="text-align:'+(i===0?'left':(i===5?'center':'right'))+';">'+t+'</th>'; }).join('')+'</tr>';
   return stkTshBar('tsh')
-    +'<div style="overflow-x:auto;"><table class="stk-tbl">'+head+body+'</table></div>'
-    +'<div class="empty-note x-note">💡 Klik area untuk melihat nama toko, lalu klik toko untuk melihat stoknya. Klik sekali lagi untuk menutup.</div>';
+    +'<div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px;"><table class="stk-tbl">'+head+body+'</table></div>'
+    +'<div class="empty-note x-note">💡 Klik area → klik toko untuk melihat stok dan sarannya. <b>Saran</b> mendahulukan toko satu area; nama area ditulis bila tokonya dari area lain. Target stok = '+stkTgt()+' hari penjualan. SKU Kritis/Slow di tabel ini dihitung per toko (termasuk yang stoknya habis), sedangkan kartu di atas menghitung gabungan semua toko.</div>';
 }
 function stkViewDos(D){
   const c = stk(), q = c.q.toLowerCase().split(/\s+/).filter(Boolean);
