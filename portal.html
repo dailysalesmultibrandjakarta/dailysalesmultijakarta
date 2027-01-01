@@ -54,7 +54,7 @@ const say = t => $('msg').textContent = t;
 $('menu').innerHTML = MENU.map(m => '<a class="card" href="'+(m[4]||'#')+'"'+(m[4]?'':' data-empty')+'><span class="ic" style="background:'+m[1]+'">'+m[0]+'</span><span><b>'+m[2]+'</b><small>'+m[3]+'</small></span><i>&rsaquo;</i></a>').join('');
 $('menu').onclick = e => { if (e.target.closest('[data-empty]')){ e.preventDefault(); say('Link dashboard ini belum diisi.'); } };
 let sb = null;
-try { sb = supabase.createClient("https://uhjbwnjgsntfzpyodgrz.supabase.co", "sb_publishable_vTIDrou2-E4ShGh-6Pz-rw_YE-_-2xN", {auth:{storage:sessionStorage, storageKey:'portal-session'}}); }
+try { sb = supabase.createClient("https://uhjbwnjgsntfzpyodgrz.supabase.co", "sb_publishable_vTIDrou2-E4ShGh-6Pz-rw_YE-_-2xN", {auth:{storage:localStorage, storageKey:'portal-session'}}); }
 catch(e){ say('Gagal memuat login. Periksa internet lalu muat ulang.'); }
 function show(on){ $('login').hidden = on; $('menu').hidden = !on; $('acc').hidden = !on; $('pwbox').hidden = true; $('sub').textContent = on ? 'Pilih dashboard yang ingin dibuka' : 'Silakan masuk'; }
 if (sb) sb.auth.getSession().then(r => show(!!r.data.session));

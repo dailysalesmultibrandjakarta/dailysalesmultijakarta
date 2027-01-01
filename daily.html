@@ -1057,9 +1057,10 @@ async function sbFetch(name){
   const msg = function(t){ el('sbMsg').textContent = t; };
   if (SB_URL.indexOf('http') !== 0){ msg('Project URL dan key belum diisi di index.html.'); return; }
   if (!window.supabase){ msg('Gagal memuat Supabase. Periksa internet lalu muat ulang.'); return; }
-  // Sesi login dipakai bersama portal: cukup login sekali, berlaku selama tab / aplikasi masih terbuka.
+  // Sesi login dipakai bersama portal: cukup login sekali, tersimpan di perangkat sampai Keluar atau 12 jam tidak dipakai.
   try{ Object.keys(localStorage).forEach(function(k){ if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); }); }catch(e){}
-  sbClient = window.supabase.createClient(SB_URL, SB_KEY, {auth:{storage:sessionStorage, storageKey:'portal-session'}});
+  sbClient = window.supabase.createClient(SB_URL, SB_KEY, {auth:{storage:localStorage, storageKey:'portal-session'}});
+  try{ if (localStorage.getItem('portal-session')) el('sbGate').style.display = 'none'; }catch(e){}
   /* ===== LOGOUT OTOMATIS bila tidak dipakai ===== */
   const IDLE_MS = 12 * 60 * 60 * 1000;    // 12 jam
   const IDLE_KEY = 'sb_last_activity';
@@ -1099,7 +1100,7 @@ async function sbFetch(name){
   el('sbPass').onkeydown = function(e){ if (e.key === 'Enter') login(); };
   el('sbOut').onclick = function(){ logout(); };
   sbClient.auth.getSession().then(function(r){
-    if (!r.data.session) return;
+    if (!r.data.session){ el('sbGate').style.display = 'flex'; return; }
     if (idle()) logout('idle'); else open(r.data.session);
   });
 })();
