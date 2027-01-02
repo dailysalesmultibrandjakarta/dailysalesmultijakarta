@@ -16,6 +16,10 @@ nav .on,#cari,#pub{background:#ffcc00;border-color:#ffcc00;color:#4a0000}.chip.o
 table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:left}td+td,th+th{text-align:right}th{color:var(--r)}tr.p{cursor:pointer}tr.s{font-size:13px;color:var(--m)}
 nav .on,#cari,#pub,.chip.on,#go{background:#13756d;border-color:#13756d;color:#fff}.ico{background:#ccfbf1;border-color:#13756d}
 .card:first-child{background:#ccfbf1;color:#165a68}.card:first-child b{color:#13756d}#app{--r:#13756d}.dark #app{--r:#5eead4}.step i{background:#1e3a5f}
+.row.cards{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}
+.toko{background:var(--c);border:1px solid var(--l);border-left:4px solid #13756d;border-radius:16px;padding:14px}.toko header{display:flex;justify-content:space-between;gap:8px}.toko small{color:var(--m)}
+.qty{background:#fff6d6;color:#13756d;border-radius:10px;padding:8px 16px;font-weight:800;font-size:18px;align-self:start}.minta{padding:5px 12px;border-radius:10px;border-color:#13756d;color:var(--r);margin-top:8px}
+.item{font-size:13px;color:var(--m);padding-top:4px}.items{border-top:1px dashed var(--l);margin-top:10px;padding-top:6px}
 </style></head><body>
 <div id="app">
 <nav><button class="on" data-v="cari">🔍 Cari Stok</button><span class="sp"></span><button id="dk" aria-label="Mode gelap">🌙</button><a href="index.html">↪ Keluar</a></nav>
@@ -25,7 +29,7 @@ nav .on,#cari,#pub,.chip.on,#go{background:#13756d;border-color:#13756d;color:#f
 <button id="pub" hidden>🚀 Perbarui stok dari Supabase (Admin)</button>
 <div id="login" class="row" hidden><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="go">Masuk</button></div>
 <div id="main" hidden><div class="row" id="rg"></div><p class="hint">Bisa pilih lebih dari satu territory.</p><div class="row" id="tr"></div>
-<div class="row"><select id="brand"></select><select id="store"></select></div><div class="row" id="sum"></div><div class="box"><table id="tbl"></table></div></div></div></div>
+<div class="row"><select id="brand"></select><select id="store"></select></div><div class="row" id="sum"></div><div id="hasil" hidden></div><div class="box" id="wrap"><table id="tbl"></table></div></div></div></div>
 <script>
 const URL_SB='https://uhjbwnjgsntfzpyodgrz.supabase.co',KEY='sb_publishable_vTIDrou2-E4ShGh-6Pz-rw_YE-_-2xN';
 const FILES=['Stock.xlsx','Master_Data_Area_Pak_Aris.xlsx'];
@@ -78,6 +82,19 @@ function render(){
   $('steps').innerHTML=['Pilih varian','Pilih area','Lihat stok'].map((t,i)=>'<span class="step'+([q||b,rg||trs.size||s][i]?' ok':'')+'"><i>'+(i+1)+'</i>'+t+'</span>').join('');
   const list=a.filter(r=>view==='komp'?((q&&match(r,q))||(q2&&match(r,q2))):(!q||match(r,q)));
   $('sum').innerHTML=[['Total stok',fmt(total(list))],['Toko/Gudang',new Set(list.map(r=>r.p)).size],['Tanggal data',date]].map(c=>'<div class="card">'+c[0]+'<b>'+esc(c[1])+'</b></div>').join('');
+  $('hasil').hidden=!q;$('wrap').hidden=!!q;
+  if(q){
+    const t={};list.forEach(r=>(t[r.p]=t[r.p]||[]).push(r));
+    const area=r=>[r.rg,TR(r)].filter(Boolean).join(' • ');
+    $('hasil').innerHTML='<div class="row"><div><h1>Semua Varian ('+new Set(list.map(r=>r.art)).size+' tipe)</h1><span class="hint">'+esc([rg,[...trs].join(', ')].filter(Boolean).join(' • ')||'Semua area')+'</span></div><span class="sp"></span><button data-lain>Cari produk lain</button></div><div class="row cards">'
+     +(Object.values(t).sort((x,y)=>total(y)-total(x)).map(l=>'<div class="toko"><header><div><b>'+esc(N(l[0]))+'</b><br><small>'+esc(l[0].p+' • '+area(l[0]))+'</small></div><span class="qty">'+fmt(total(l))+'</span></header><button class="minta" data-p="'+esc(l[0].p)+'">+ Minta</button><div class="items">'+l.map(r=>'<div class="item">'+esc(r.art+' '+r.name)+': <b>'+fmt(r.q)+'</b></div>').join('')+'</div></div>').join('')||'<p>Stok tidak ditemukan.</p>')+'</div>';
+    $('hasil').onclick=e=>{
+      if(e.target.closest('[data-lain]')){$('q').value='';render();$('q').focus();return;}
+      const p=e.target.dataset.p;if(!p)return;const l=t[p];
+      window.open('https://wa.me/?text='+encodeURIComponent('Halo, mau minta stok dari '+N(l[0])+' ('+p+'):\n'+l.map(r=>'- '+r.art+' '+r.name+' (stok '+r.q+')').join('\n')),'_blank');
+    };
+    return;
+  }
   if(view==='komp'){
     if(!q||!q2){$('tbl').innerHTML='<tr><td>Isi dua produk untuk dibandingkan.</td></tr>';return;}
     const m={};list.forEach(r=>{const x=m[r.p]=m[r.p]||{n:N(r),a:0,b:0};if(match(r,q))x.a+=r.q;if(match(r,q2))x.b+=r.q;});
