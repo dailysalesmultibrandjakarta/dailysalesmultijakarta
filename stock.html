@@ -1,0 +1,122 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stok Area</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f7f4f1;--c:#fff;--t:#222;--m:#6f6b70;--l:#e4e0dd;--r:#8b0000}.dark{--bg:#17131a;--c:#231e27;--t:#eee;--m:#aaa;--l:#3a333f;--r:#ff8a8a}
+*{box-sizing:border-box}[hidden]{display:none!important}html{background:#6b0000}body{margin:0;padding:8px;font:15px 'Plus Jakarta Sans',system-ui;color:var(--t)}
+#app{max-width:1100px;margin:auto;background:var(--bg);border-radius:18px;padding:12px;min-height:97vh}
+nav,.row,.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row{margin-top:12px}.sp{flex:1}
+button,select,input,nav a{font:inherit;font-weight:700;color:var(--t);background:var(--c);border:1px solid var(--l);border-radius:16px;padding:11px 18px;text-decoration:none;cursor:pointer}
+nav .on,#cari,#pub{background:#ffcc00;border-color:#ffcc00;color:#4a0000}.chip.on,#go{background:#8b0000;border-color:#8b0000;color:#fff}
+.box,.card{background:var(--c);border:1px solid var(--l);border-radius:22px;padding:18px;margin-top:12px;overflow-x:auto}
+.ico{width:58px;height:58px;border-radius:14px;background:#8b0000;border:2px solid #ffcc00;display:grid;place-items:center;font-size:28px}h1{margin:0;color:var(--r);font-size:26px}.head span,.hint{color:var(--m)}
+#q,#q2{flex:1;min-width:180px;font-weight:400}.step{border:1px solid var(--l);border-radius:20px;padding:5px 12px 5px 5px;font-size:13px;font-weight:700}
+.step i{display:inline-block;width:25px;height:25px;line-height:25px;text-align:center;border-radius:50%;background:#8b0000;color:#fff;font-style:normal;margin-right:6px}.step.ok i{background:#0d8a5f}
+#msg{color:#0d8a5f}.card{flex:1;min-width:140px;color:var(--m)}.card:first-child{background:#fff6d6;color:#6b5300}.card b{display:block;font-size:24px;color:var(--r)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:left}td+td,th+th{text-align:right}th{color:var(--r)}tr.p{cursor:pointer}tr.s{font-size:13px;color:var(--m)}
+</style></head><body>
+<div id="app">
+<nav><button class="on" data-v="cari">🔍 Cari Stok</button><button data-v="komp">⚖ Komparasi</button><a href="daily.html#stock">📅 Cek DOS</a><span class="sp"></span><button id="dk" aria-label="Mode gelap">🌙</button><a href="index.html">↪ Keluar</a></nav>
+<div class="box"><div class="head"><div class="ico">📦</div><div><h1 id="title">Cari stok</h1><span>Cari per produk atau kode article, lalu saring per region, territory &amp; toko/gudang.</span></div></div>
+<div class="row"><input id="q" type="search" placeholder="Nama produk / article, contoh: A07"><input id="q2" type="search" placeholder="Bandingkan dengan, contoh: A17" hidden><button id="cari">Cari stok</button></div>
+<div class="row" id="steps"></div><p id="msg" role="status">Memuat…</p>
+<button id="pub" hidden>🚀 Perbarui stok dari Supabase (Admin)</button>
+<div id="login" class="row" hidden><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="go">Masuk</button></div>
+<div id="main" hidden><div class="row" id="rg"></div><p class="hint">Bisa pilih lebih dari satu territory.</p><div class="row" id="tr"></div>
+<div class="row"><select id="brand"></select><select id="store"></select></div><div class="row" id="sum"></div><div class="box"><table id="tbl"></table></div></div></div></div>
+<script>
+const URL_SB='https://uhjbwnjgsntfzpyodgrz.supabase.co',KEY='sb_publishable_vTIDrou2-E4ShGh-6Pz-rw_YE-_-2xN';
+const FILES=['Stock.xlsx','Master_Data_Area_Pak_Aris.xlsx'];
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=n=>n.toLocaleString('id-ID');
+let sb,rows=[],info={},rg='',trs=new Set(),view='cari',open='',date='-';
+const norm=v=>String(v==null?'':v).trim().toUpperCase().replace(/\.0$/,'');
+function parse(wb){
+  const sn=wb.SheetNames.find(n=>n.trim().toLowerCase()==='stock')||wb.SheetNames.find(n=>/stock/i.test(n)&&!/target/i.test(n));
+  if(!sn)throw new Error('Sheet Stock tidak ada');
+  const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''});
+  const h=a.findIndex(r=>{const x=r.map(c=>String(c).trim().toLowerCase());return x.includes('plant')&&x.includes('article')});
+  if(h<0)throw new Error('Kolom Plant dan Article tidak ditemukan');
+  const H=a[h].map(c=>String(c).trim().toLowerCase()),col=(...k)=>H.findIndex(x=>k.includes(x));
+  const P=col('plant'),A=col('article'),D=col('article description'),B=col('brand name','brand'),Q=col('quantity','qty'),R=col('region'),W=col('territory','area','kota','city'),m={};
+  a.slice(h+1).forEach(r=>{const p=norm(r[P]),art=norm(r[A]),q=Q<0?1:Number(r[Q])||0;if(!p||!art||!q)return;
+    const k=p+'|'+art,name=String(r[D]||art).trim();
+    (m[k]=m[k]||{p,art,name,brand:norm(r[B])||norm(name.split(' ')[0]),rg:String(r[R]||'').trim(),tr:String(r[W]||'').trim(),q:0}).q+=q;});
+  return Object.values(m);
+}
+async function stores(){
+  try{const s=await (await fetch('update-sales.html',{cache:'no-store'})).text(),m=s.match(/let DATA=(.*?);\s*const REGION/s);
+    JSON.parse(m[1]).stores.forEach(x=>info[norm(x[0])]={name:x[1],tsh:x[2]});}catch(e){}
+}
+async function load(){
+  $('msg').textContent='Mengambil data stok…';
+  try{
+    const bucket=sb.storage.from('data'),l=await bucket.list('',{limit:1000});if(l.error)throw l.error;
+    const f=FILES.map(n=>l.data.find(x=>x.name===n)).find(Boolean);if(!f)throw new Error('File stok tidak ditemukan');
+    const u=await bucket.createSignedUrl(f.name,60);if(u.error)throw u.error;
+    const res=await fetch(u.data.signedUrl,{cache:'no-store'});if(!res.ok)throw new Error('Unduh gagal '+res.status);
+    await stores();
+    rows=parse(XLSX.read(new Uint8Array(await res.arrayBuffer()),{type:'array',dense:true}));
+    date=new Date(f.updated_at).toLocaleString('id-ID');
+    $('msg').textContent='Data dimuat dari '+f.name;$('login').hidden=true;$('main').hidden=false;render();await publish();
+  }catch(e){$('msg').textContent='Gagal memuat: '+e.message;}
+}
+const N=r=>(info[r.p]||{}).name||r.p,TR=r=>r.tr||(info[r.p]||{}).tsh||'LAINNYA';
+function fill(el,label,list){const v=el.value;el.innerHTML='<option value="">'+label+'</option>'+[...new Set(list)].sort().map(x=>'<option>'+esc(x)+'</option>').join('');el.value=v;if(el.selectedIndex<0)el.value='';}
+const chip=(k,v,label,on)=>'<button class="chip'+(on?' on':'')+'" data-'+k+'="'+esc(v)+'">'+esc(label)+'</button>';
+const total=a=>a.reduce((n,r)=>n+r.q,0),match=(r,q)=>(r.art+' '+r.name.toUpperCase()).includes(q);
+function render(){
+  const regs=[...new Set(rows.map(r=>r.rg).filter(Boolean))].sort();
+  $('rg').innerHTML=chip('r','','Semua Region & Gudang',!rg)+regs.map(x=>chip('r',x,x,x===rg)).join('');
+  let a=rows.filter(r=>!rg||r.rg===rg);
+  $('tr').innerHTML=chip('t','','Semua Territory',!trs.size)+[...new Set(a.map(TR))].sort().map(x=>chip('t',x,x,trs.has(x))).join('');
+  a=a.filter(r=>!trs.size||trs.has(TR(r)));
+  fill($('brand'),'Semua brand',a.map(r=>r.brand));fill($('store'),'Semua toko/gudang',a.map(N));
+  const b=$('brand').value,s=$('store').value,q=$('q').value.trim().toUpperCase(),q2=$('q2').value.trim().toUpperCase();
+  a=a.filter(r=>(!b||r.brand===b)&&(!s||N(r)===s));
+  $('steps').innerHTML=['Pilih varian','Pilih area','Lihat stok'].map((t,i)=>'<span class="step'+([q||b,rg||trs.size||s][i]?' ok':'')+'"><i>'+(i+1)+'</i>'+t+'</span>').join('');
+  const list=a.filter(r=>view==='komp'?((q&&match(r,q))||(q2&&match(r,q2))):(!q||match(r,q)));
+  $('sum').innerHTML=[['Total stok',fmt(total(list))],['Toko/Gudang',new Set(list.map(r=>r.p)).size],['Tanggal data',date]].map(c=>'<div class="card">'+c[0]+'<b>'+esc(c[1])+'</b></div>').join('');
+  if(view==='komp'){
+    if(!q||!q2){$('tbl').innerHTML='<tr><td>Isi dua produk untuk dibandingkan.</td></tr>';return;}
+    const m={};list.forEach(r=>{const x=m[r.p]=m[r.p]||{n:N(r),a:0,b:0};if(match(r,q))x.a+=r.q;if(match(r,q2))x.b+=r.q;});
+    $('tbl').innerHTML='<tr><th>Toko/Gudang</th><th>'+esc(q)+'</th><th>'+esc(q2)+'</th></tr>'+Object.values(m).sort((x,y)=>x.n.localeCompare(y.n)).map(x=>'<tr><td>'+esc(x.n)+'</td><td>'+fmt(x.a)+'</td><td>'+fmt(x.b)+'</td></tr>').join('');return;
+  }
+  const g={};list.forEach(r=>{const x=g[r.art]=g[r.art]||{art:r.art,name:r.name,q:0,l:[]};x.q+=r.q;x.l.push(r);});
+  const p=Object.values(g).sort((x,y)=>y.q-x.q);
+  $('tbl').innerHTML='<tr><th>Produk ('+p.length+')</th><th>Stok</th></tr>'+p.slice(0,200).map(x=>'<tr class="p" data-a="'+esc(x.art)+'"><td>'+esc(x.name)+'<br><small>'+esc(x.art)+'</small></td><td><b>'+fmt(x.q)+'</b></td></tr>'+(x.art===open?x.l.sort((i,j)=>j.q-i.q).map(r=>'<tr class="s"><td>'+esc(r.p+' · '+N(r))+'</td><td>'+fmt(r.q)+'</td></tr>').join(''):'')).join('')+(p.length>200?'<tr><td>Tampil 200 teratas, gunakan pencarian.</td><td></td></tr>':'');
+}
+async function publish(){
+  let t='';try{t=localStorage.getItem('gh_token')||'';}catch(e){}
+  if(!t)t=(prompt('Khusus admin: tempel token GitHub')||'').trim();
+  if(!t){$('msg').textContent='Belum diterbitkan: token belum diisi.';return;}
+  $('msg').textContent='Menerbitkan stok…';
+  const url='https://api.github.com/repos/dailysalesmultibrandjakarta/dailysalesmultijakarta/contents/stok.json',h={Authorization:'Bearer '+t,Accept:'application/vnd.github+json'};
+  const g=await fetch(url,{headers:h,cache:'no-store'});if(!g.ok&&g.status!==404)return fail(g.status);
+  const sha=g.ok?(await g.json()).sha:undefined;
+  let bin='';new TextEncoder().encode(JSON.stringify({date,rows,info})).forEach(c=>bin+=String.fromCharCode(c));
+  const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'Update stok '+date,content:btoa(bin),sha})});
+  if(!r.ok)return fail(r.status);
+  try{localStorage.setItem('gh_token',t);}catch(e){}
+  $('msg').textContent='Stok diterbitkan. Tim bisa melihatnya dalam beberapa menit.';
+}
+function fail(c){try{localStorage.removeItem('gh_token');}catch(e){}$('msg').textContent='Gagal menerbitkan (kode '+c+'). Periksa token.';}
+$('q').oninput=$('q2').oninput=$('brand').onchange=$('store').onchange=$('cari').onclick=render;
+$('rg').onclick=e=>{if(e.target.dataset.r!==undefined){rg=e.target.dataset.r;trs.clear();render();}};
+$('tr').onclick=e=>{const t=e.target.dataset.t;if(t===undefined)return;if(!t)trs.clear();else if(!trs.delete(t))trs.add(t);render();};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));$('q2').hidden=view!=='komp';$('title').textContent=view==='komp'?'Komparasi stok':'Cari stok';render();});
+$('dk').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('dark',d?'1':'');}catch(e){}};
+try{if(localStorage.getItem('dark'))document.documentElement.classList.add('dark');}catch(e){}
+$('tbl').onclick=e=>{const t=e.target.closest('tr.p');if(t){open=open===t.dataset.a?'':t.dataset.a;render();}};
+$('go').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(r.error)$('msg').textContent='Login gagal: '+r.error.message;else load();};
+async function publik(){
+  try{const r=await fetch('stok.json',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();rows=d.rows;info=d.info;date=d.date;$('main').hidden=false;$('msg').textContent='';render();}
+  catch(e){$('msg').textContent='Data stok belum diterbitkan admin.';}
+}
+$('pub').onclick=async()=>{
+  if(!window.supabase||!window.XLSX){$('msg').textContent='Gagal memuat, periksa internet.';return;}
+  sb=sb||supabase.createClient(URL_SB,KEY,{auth:{storage:localStorage,storageKey:'portal-session'}});
+  const s=await sb.auth.getSession();if(s.data.session)load();else{$('login').hidden=false;$('msg').textContent='Admin: masuk sekali dengan akun Supabase.';}
+};
+try{if(location.hash==='#admin')localStorage.setItem('admin','1');$('pub').hidden=!(localStorage.getItem('admin')||localStorage.getItem('gh_token'));}catch(e){}
+publik();
+</script></body></html>

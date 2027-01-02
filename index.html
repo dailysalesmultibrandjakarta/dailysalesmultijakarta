@@ -37,7 +37,7 @@ button.ln{background:none;border:0;color:#fff;text-decoration:underline;font-siz
 // ISI LINK DASHBOARD DI SINI (yang kosong belum bisa dibuka)
 const MENU = [
   ['👔','#fef9c3','Dashboard Leader','Update sales, stok, daily sales, YTD &amp; budget','portal.html'],
-  ['👤','#ccfbf1','Dashboard ERO','Dashboard untuk ERO','']
+  ['👤','#ccfbf1','Dashboard ERO','Cari stok area','stock.html']
 ];
 const $ = id => document.getElementById(id);
 $('menu').innerHTML = MENU.map(m => '<a class="card" href="'+(m[4]||'#')+'"'+(m[4]?'':' data-empty')+'><span class="ic" style="background:'+m[1]+'">'+m[0]+'</span><span><b>'+m[2]+'</b><small>'+m[3]+'</small></span><i>&rsaquo;</i></a>').join('');
