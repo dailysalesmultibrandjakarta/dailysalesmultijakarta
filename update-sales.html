@@ -13,7 +13,7 @@ tr.g td{background:#e6f1f9;font-weight:800;cursor:pointer}tfoot td{background:#d
 </style></head><body>
 <div class="box"><div class="bar" style="justify-content:space-between"><div><h1>Report Daily Update Sales Jakarta</h1><small id="info"></small></div>
 <p><a href="portal.html">← Kembali ke portal</a></p>
-<div class="bar"><label class="file">🔄 Update Sales (upload Excel)<input type="file" accept=".xlsx" hidden onchange="load(this.files[0])"></label><button onclick="share(true)">Simpan file HTML</button><button onclick="share()">Bagikan file HTML</button><button onclick="png()">Save PNG</button><button onclick="csv()">Download CSV</button></div></div>
+<div class="bar"><label class="file">🔄 Update Sales (upload Excel)<input type="file" accept=".xlsx" hidden onchange="load(this.files[0])"></label><button onclick="publish()">🚀 Simpan untuk semua (Admin)</button><button onclick="share(true)">Simpan file HTML</button><button onclick="share()">Bagikan file HTML</button><button onclick="png()">Save PNG</button><button onclick="csv()">Download CSV</button></div></div>
 <div class="bar" id="tabs" style="margin-top:10px"></div></div><div id="app"></div>
 <script>
 let DATA={"stores":[],"rows":[],"name":"","at":""};
@@ -33,7 +33,7 @@ function parse(wb){
     return [T(r['Kode Toko']),T(r['Nama Toko']),T(r.TSH).toUpperCase(),cat,b,T(r['Model Type Detail']).toUpperCase(),Number(r.Qty)||0,Number(r.Omzet)||0];});
   return {stores,rows};
 }
-async function load(f){if(!f)return;try{DATA=parse(XLSX.read(await f.arrayBuffer()));DATA.name=f.name;DATA.at=new Date().toLocaleString('id-ID');Object.assign(F,F0,{open:{}});render();}catch(e){alert('File tidak terbaca: '+e.message);}}
+async function load(f){if(!f)return;try{DATA=parse(XLSX.read(await f.arrayBuffer()));DATA.name=f.name;DATA.at=new Date().toLocaleString('id-ID');Object.assign(F,F0,{open:{}});render();let t;try{t=localStorage.getItem('gh_token');}catch(e){}if(t)publish();}catch(e){alert('File tidak terbaca: '+e.message);}}
 function key(r){const[,,,cat,b,model]=r,t=F.tab;
   if(t==='OPERATOR & RC')return cat==='XL'?'XL':cat==='Video Lite'?'VIDIO LITE':cat==='Repair Contract'?'REPAIR CONTRACT':null;
   if(t==='ACC')return cat==='Aksesoris'?b:null;
@@ -81,6 +81,32 @@ function render(){
   icons();
 }
 function csv(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+CSV.map(r=>r.map(c=>{let s=String(c);if(/^[=+\-@]/.test(s)&&isNaN(c))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';}).join(',')).join('\r\n')],{type:'text/csv'}));a.download='update_sales.csv';a.click();}
+function halaman(){
+  const doc=document.documentElement.cloneNode(true);
+  ['tabs','info','app'].forEach(i=>doc.querySelector('#'+i).innerHTML='');
+  const sc=[...doc.querySelectorAll('script')].find(x=>x.textContent.includes('let DATA='));
+  sc.textContent=sc.textContent.replace(/let DATA=[\s\S]*?;\nconst REGION/,()=>'let DATA='+JSON.stringify(DATA).replace(/</g,'\\u003c')+';\nconst REGION');
+  return '<!DOCTYPE html>\n'+doc.outerHTML;
+}
+let sibuk=false;
+async function publish(){
+  if(!DATA.rows.length)return alert('Data masih 0. Klik Update Sales dulu.');
+  if(sibuk)return alert('Masih menyimpan, tunggu sebentar.');
+  let token='';try{token=localStorage.getItem('gh_token')||'';}catch(e){}
+  if(!token)token=(prompt('Khusus admin: tempel token GitHub (cukup sekali di perangkat ini)')||'').trim();
+  if(!token)return;
+  sibuk=true;$('info').textContent='Menyimpan ke GitHub…';
+  try{
+    const h={Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},url='https://api.github.com/repos/dailysalesmultibrandjakarta/dailysalesmultijakarta/contents/update-sales.html';
+    const cek=async r=>{if(r.ok)return r.json();if(r.status===401||r.status===403||r.status===404){try{localStorage.removeItem('gh_token');}catch(e){}}throw new Error('GitHub menolak (kode '+r.status+'). Periksa token dan izinnya.');};
+    const lama=await cek(await fetch(url,{headers:h,cache:'no-store'}));
+    const bytes=new TextEncoder().encode(halaman());let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
+    await cek(await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'Update sales '+DATA.at,content:btoa(bin),sha:lama.sha})}));
+    try{localStorage.setItem('gh_token',token);}catch(e){}
+    alert('Data tersimpan. Dalam beberapa menit semua orang melihat data terbaru (refresh halaman).');
+  }catch(e){alert('Gagal menyimpan ke GitHub: '+e.message);}
+  finally{sibuk=false;render();}
+}
 async function share(simpan){
   const doc=document.documentElement.cloneNode(true);
   ['tabs','info','app'].forEach(i=>doc.querySelector('#'+i).innerHTML='');
