@@ -23,7 +23,7 @@ nav .on,#cari,#pub,.chip.on,#go{background:#13756d;border-color:#13756d;color:#f
 body{padding:0}#app{max-width:none;border-radius:0;min-height:100vh;padding:10px}
 </style></head><body>
 <div id="app">
-<nav><button class="on" data-v="cari">🔍 Cari Stok</button><span class="sp"></span><button id="dk" aria-label="Mode gelap">🌙</button><a href="index.html">↪ Keluar</a></nav>
+<nav><button class="on" data-v="cari">🔍 Cari Stok</button><button id="back" hidden>← Kembali</button><span class="sp"></span><button id="dk" aria-label="Mode gelap">🌙</button><a href="index.html">↪ Keluar</a></nav>
 <div class="box"><div class="head"><div class="ico">📦</div><div><h1 id="title">Cari stok</h1><span>Cari per produk atau kode article, lalu saring per region, territory &amp; toko/gudang.</span></div></div>
 <div class="row"><input id="q" name="cari-produk" autocomplete="off" type="search" placeholder="Nama produk / article, contoh: A07"><input id="q2" type="search" placeholder="Bandingkan dengan, contoh: A17" hidden><button id="cari">Cari stok</button></div>
 <div class="row" id="steps"></div><p id="msg" role="status">Memuat…</p>
@@ -89,6 +89,7 @@ function render(){
   $('steps').innerHTML=['Pilih varian','Pilih area','Lihat stok'].map((t,i)=>'<span class="step'+([q||b,rg||trs.size||s][i]?' ok':'')+'"><i>'+(i+1)+'</i>'+t+'</span>').join('');
   const list=a.filter(r=>view==='komp'?((q&&match(r,q))||(q2&&match(r,q2))):(!q||match(r,q)));
   $('sum').innerHTML=[['Total stok',fmt(total(list))],['Toko/Gudang',new Set(list.map(r=>r.p)).size],['Tanggal data',date]].map(c=>'<div class="card">'+c[0]+'<b>'+esc(c[1])+'</b></div>').join('');
+  $('back').hidden=!(q||b||s||trs.size||kat||rg);
   $('hasil').hidden=!q;$('wrap').hidden=!!q||view!=='komp';
   if(q){
     const t={};list.forEach(r=>(t[r.p]=t[r.p]||[]).push(r));
@@ -128,6 +129,7 @@ $('kat').onclick=e=>{if(e.target.dataset.k!==undefined){kat=e.target.dataset.k;$
 $('rg').onclick=e=>{if(e.target.dataset.r!==undefined){rg=e.target.dataset.r;trs.clear();render();}};
 $('tr').onclick=e=>{const t=e.target.dataset.t;if(t===undefined)return;if(!t)trs.clear();else if(!trs.delete(t))trs.add(t);render();};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));$('q2').hidden=view!=='komp';$('title').textContent=view==='komp'?'Komparasi stok':'Cari stok';render();});
+$('back').onclick=()=>{$('q').value=$('q2').value=$('brand').value=$('store').value=kat=rg='';trs.clear();render();window.scrollTo(0,0);};
 $('dk').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('dark',d?'1':'');}catch(e){}};
 try{if(localStorage.getItem('dark'))document.documentElement.classList.add('dark');}catch(e){}
 function formLogin(){
