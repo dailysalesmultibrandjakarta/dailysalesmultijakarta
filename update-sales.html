@@ -37,7 +37,7 @@ function parse(wb){
 async function load(f){if(!f)return;try{DATA=parse(XLSX.read(await f.arrayBuffer()));DATA.name=f.name;DATA.at=new Date().toLocaleString('id-ID');Object.assign(F,F0,{open:{}});render();let t;try{t=localStorage.getItem('gh_token');}catch(e){}if(t)publish();}catch(e){alert('File tidak terbaca: '+e.message);}}
 function key(r){const[,,,cat,b,model]=r,t=F.tab;
   if(t==='OPERATOR & RC')return cat==='XL'?'XL':cat==='Video Lite'?'VIDIO LITE':cat==='Repair Contract'?'REPAIR CONTRACT':cat==='Indosat'?'INDOSAT':cat==='Telkomsel'?'TELKOMSEL':null;
-  if(t==='ACC')return cat==='Aksesoris'?b:null;
+  if(t==='ACC')return cat==='Aksesoris'&&b!=='SHOPPING BAG'&&!(r[6]&&r[7]/r[6]<10000)?b:null;
   if(cat!=='Device')return null;
   if(t==='SEMUA HP')return b;
   if(t==='ZTE & ITEL')return b==='ZTE'||b==='ITEL'?b:null;
