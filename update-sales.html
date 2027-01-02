@@ -1,133 +1,115 @@
-<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Update Sales per 2 Jam</title>
-<style>
-:root{--bg:#dde3ec;--card:#fff;--tx:#0f172a;--mu:#64748b;--g:#0b7d72;--ln:#d5dbe5;--nv:#1f2d5c;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mu:#94a3b8;--g:#2dd4bf;--ln:#334155;--nv:#334a8a;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--tx);font:13px system-ui,sans-serif}
-h1{font-size:20px;margin:0 0 8px}h2{font-size:13px;color:var(--g);margin:0 0 8px}
-.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:6px 9px}
-button{cursor:pointer;font-weight:700}button.on{background:var(--g);border-color:var(--g);color:var(--card)}
-.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px;margin-bottom:10px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{padding:5px 8px;border-bottom:1px solid var(--ln);text-align:right}
-th{background:var(--nv);color:#fff}th:first-child,td:first-child{text-align:left}tfoot td{font-weight:800}
-td input{width:110px;text-align:right;padding:3px 6px}textarea{width:100%;height:180px}
-.mu{color:var(--mu)}.red{color:#dc2626;font-weight:700}
-.st th,.st td{border:1px solid var(--ln)}.st td:nth-child(2),.st th:nth-child(2){text-align:left}.st .c,.st td:first-child{text-align:center;font-weight:700}
-.st tbody tr:nth-child(even){background:rgba(100,116,139,.12)}.st tr.grp{background:#f1d6a8;color:#0f172a;font-weight:800}
-</style></head><body>
-<h1>📊 Update Sales per 2 Jam</h1>
-<p><a href="portal.html" style="color:var(--g);font-weight:700">← Kembali ke portal</a></p>
-<div class="bar">
-<input type="date" id="tgl"><select id="jam"></select><select id="tsh"></select>
-<button data-v="rekap">Rekap</button><button data-v="input">Input Kategori</button><button data-v="toko">Kelola Toko</button>
-<button id="xl">🗂 Update Master Data</button><button id="rst">🗑 Kosongkan Data</button><input type="file" id="xf" accept=".xlsx,.xls" hidden><button id="wa">📋 Salin teks WA</button><button id="exp">⬇ Backup</button><button id="imp">⬆ Gabung data</button><input type="file" id="file" accept=".json" hidden>
-</div>
-<div id="app"></div>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Update Sales Jakarta</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{margin:0;background:#eef5fa;color:#12324a;font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:12px}h1{font-size:18px;margin:0}h2{font-size:15px;margin:0 0 8px}
+.box{background:#fff;border:1px solid #d5e4ef;border-radius:12px;padding:12px;margin-bottom:12px}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+button,select,input[type=search],.file{background:#fff;color:#12324a;border:1px solid #cfdfeb;border-radius:8px;height:32px;padding:0 12px;font:700 12px "Segoe UI",system-ui,sans-serif;cursor:pointer;box-sizing:border-box}
+button.on{background:#4a86b4;color:#fff}.file{display:inline-flex;align-items:center;background:#1f2f5f;color:#fff}label.f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700}label.f>*{min-width:170px}
+.sc{overflow:auto;max-height:65vh;border:1px solid #d5e4ef;border-radius:8px;margin-top:8px}table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+th,td{padding:6px 8px;text-align:center;border-bottom:1px solid #e1ecf4;border-right:1px solid #e1ecf4;background:#fff;white-space:nowrap;min-width:64px}
+th{background:#ddeef8;position:sticky;top:0;z-index:2;white-space:normal;max-width:110px;cursor:pointer}.l{text-align:left;position:sticky;left:0;z-index:1;min-width:220px}th.l{z-index:3}
+tr.g td{background:#e6f1f9;font-weight:800;cursor:pointer}tfoot td{background:#ddeef8;font-weight:800;position:sticky;bottom:0}tfoot td.l{z-index:3}small{color:#55748c}
+</style></head><body>
+<div class="box"><div class="bar" style="justify-content:space-between"><div><h1>Report Daily Update Sales Jakarta</h1><small id="info"></small></div>
+<p><a href="portal.html">← Kembali ke portal</a></p>
+<div class="bar"><label class="file">🔄 Update Sales (upload Excel)<input type="file" accept=".xlsx" hidden onchange="load(this.files[0])"></label><button onclick="share(true)">Simpan file HTML</button><button onclick="share()">Bagikan file HTML</button><button onclick="png()">Save PNG</button><button onclick="csv()">Download CSV</button></div></div>
+<div class="bar" id="tabs" style="margin-top:10px"></div></div><div id="app"></div>
 <script>
-const KAT=['Handphone','Accessories','Repair Contract','Operator','Laptop & CE'];
-const JAM=['10:00','12:00','14:00','16:00','18:00','20:00','22:00'];
-const KEY='sales2jam_v2';
-let S={toko:[],data:{},pos:{}},V='rekap';
-try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.toko)S=x}catch(e){}
-S.pos=S.pos||{};
-S.toko=S.toko.filter(t=>!/^Toko \d\.\d$/.test(t.nama));
-const addToko=n=>{if(!S.toko.some(t=>t.nama===n))S.toko.push({tsh:'Belum diatur',nama:n})};
-const G=`JAKBAR 1 · IRMAN PERMANA
-M068 & MORE RUKO KAMAL CENGKAREN;E992 2.5 KAPUK CENGKARENG;E027 DAAN MOGOT MALL;E215 GREEN SEDAYU MALL;E312 KRESEK KOSAMBI;E960 MB MENCENG RAYA;E453 RUKO DURI KOSAMBI;E381 RUKO PETA BARAT JAKBAR;E233 RUKO TAMAN SURYA JAKBAR
-JAKBAR 2 · FEBRIAN TRI WIBOWO
-M219 & MORE PURI INDAH MALL 2;E616 2.5 MERUYA ILIR;E029 LIPPO MALL PURI;E028 MAL PURI INDAH;E679 MB JOGLO RAYA;E942 MB KEMBANGAN UTARA;E875 MB POS PENGUMBEN;E514 MERUYA SELATAN;E465 RUKO KEBAYORAN LAMA;E322 RUKO MERUYA;E582 RUKO SRENGSENG;F284 !PDA.COM BY ERAFONE PURI INDAH MALL
-JAKBAR 3 · RENDY NUR SETIAWAN
-E991 2.5 KEMANGGISAN UTAMA RAYA;E508 JEMBATAN LIMA;E158 MAL CIPUTRA JAKARTA;E164 MAL TAMAN ANGGREK;F134 MALL CIPUTRA 2.5 JAKARTA;E923 MB JALAN PANJANG;E986 MB JEMBATAN BESI;E943 MB TAMAN RATU;E172 RUKO KEBON JERUK BINUS;E413 RUKO KEDOYA;E593 RUKO MANGGA BESAR;M091 !MEGASTORE CENTRAL PARK 3.0
-JAKPUS 1 · MENSI ALEXANDER
-E396 & MORE RUKO ITC ROXY MAS;E096 2 ITC ROXY MAS;F073 AGORA MALL;E113 GRAND INDONESIA;E037 LIPPO ICON GAJAH MADA;E678 MB BENDUNGAN HILIR;E281 SENAYAN CITY 3.0;E216 SENAYAN PARK MALL
-JAKPUS 2 · LUKMAN WIBOWO
-M212 & MORE RAWASARI;E047 1 ITC CEMPAKA MAS;E663 GARUDA KEMAYORAN;E137 GREEN PRAMUKA SQUARE;E038 MALL ATRIUM SENEN;E898 MB SAMANHUDI;F080 MENARA JAKARTA;E414 RUKO PERCETAKAN NEGARA;E408 RUKO SUMUR BATU;E732 SABANG JAKPUS`.split('\n');
-const norm=s=>String(s).toUpperCase().replace(/[^A-Z0-9&]/g,'');
-const BASE=[];for(let i=0;i<G.length;i+=2)G[i+1].split(';').forEach(x=>{const code=x.slice(0,4),n=x.slice(5);BASE.push({tsh:G[i],code,nama:n[0]==='!'?n.slice(1):'ERAFONE '+n})});
-const find=n=>S.toko.find(t=>norm(t.nama)===norm(n));
-// daftar sesuai gambar: TSH, kode SAP, dan urutan
-const fix=()=>{const a=BASE.map(b=>({...(find(b.nama)||b),tsh:b.tsh,code:b.code}));S.toko=a.concat(S.toko.filter(t=>!BASE.some(b=>norm(b.nama)===norm(t.nama))))};
-fix();
-const $=id=>document.getElementById(id);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Data tidak bisa disimpan di browser ini')}};
-const fmt=n=>Math.round(n).toLocaleString('id-ID');
-const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-const tshList=()=>[...new Set(S.toko.map(t=>t.tsh))];
-const key=(j,t)=>$('tgl').value+'|'+j+'|'+t.nama;
-// data Excel bersifat akumulasi: pakai upload terakhir sampai jam j
-const snap=j=>{const h=JAM.slice(0,JAM.indexOf(j)+1).reverse().find(x=>S.pos[$('tgl').value+'|'+x]);return h?S.pos[$('tgl').value+'|'+h]:{}};
-const pos=(tokos,j,i=0)=>tokos.reduce((a,t)=>a+((snap(j)[t.nama]||[])[i]||0),0);
-const shown=()=>S.toko.filter(t=>!$('tsh').value||t.tsh===$('tsh').value);
-// jumlah per kategori dari daftar toko dan daftar jam
-const sum=(tokos,jams)=>KAT.map((_,i)=>tokos.reduce((a,t)=>a+jams.reduce((b,j)=>b+((S.data[key(j,t)]||[])[i]||0),0),0));
-const tot=a=>a.reduce((x,y)=>x+y,0);
-const upto=()=>JAM.slice(0,JAM.indexOf($('jam').value)+1);
-const row=(label,v,extra='')=>'<tr><td>'+label+'</td>'+v.map(n=>'<td>'+fmt(n)+'</td>').join('')+'<td><b>'+fmt(tot(v))+'</b></td>'+extra+'</tr>';
-const table=(first,body,foot,more='')=>'<table><thead><tr><th>'+first+'</th>'+KAT.map(k=>'<th>'+k+'</th>').join('')+'<th>Total</th>'+more+'</tr></thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table>';
-const card=(h,c)=>'<div class="card"><h2>'+h+'</h2>'+c+'</div>';
-function render(){
-  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===V));
-  const sel=$('tsh').value;
-  $('tsh').innerHTML='<option value="">Semua TSH</option>'+tshList().map(t=>'<option>'+esc(t)+'</option>').join('');
-  $('tsh').value=tshList().includes(sel)?sel:'';
-  const j=$('jam').value,L=shown();
-  if(V==='toko'){
-    $('app').innerHTML=card('Daftar toko (satu baris: TSH;Nama Toko). Bisa disalin dari Excel dua kolom.','<textarea id="list">'+esc(S.toko.map(t=>t.tsh+';'+t.nama).join('\n'))+'</textarea><button id="ok">Simpan daftar</button>');
-    $('ok').onclick=()=>{const a=$('list').value.split('\n').map(l=>l.split(/[;\t]/).map(x=>x.trim())).filter(p=>p[0]&&p[1]).map(p=>({tsh:p[0],nama:p[1]}));if(!a.length)return;S.toko=a;fix();save();V='rekap';render()};
-  }else if(V==='input'){
-    $('app').innerHTML=card('Rincian kategori (Rp) selama 2 jam sampai pukul '+j,table('Toko',L.map(t=>{const k=S.toko.indexOf(t),d=S.data[key(j,t)]||[];return '<tr><td>'+esc(t.nama)+' <span class="mu">'+esc(t.tsh)+'</span></td>'+KAT.map((_,i)=>'<td><input inputmode="numeric" data-k="'+k+'" data-i="'+i+'" value="'+(d[i]!=null?fmt(d[i]):'')+'"></td>').join('')+'<td id="r'+k+'"><b>'+fmt(tot(sum([t],[j])))+'</b></td></tr>'}).join(''),''));
-    document.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const t=S.toko[el.dataset.k],k=key(j,t),d=S.data[k]||[null,null,null,null,null],n=el.value.replace(/\D/g,'');d[el.dataset.i]=n===''?null:+n;S.data[k]=d;save();el.value=n===''?'':fmt(+n);$('r'+el.dataset.k).innerHTML='<b>'+fmt(tot(sum([t],[j])))+'</b>'});
-  }else if(!S.toko.length){
-    $('app').innerHTML=card('Belum ada data','Total Sales: <b>0</b> · Transaksi: <b>0</b> · Toko: <b>0</b><p class="mu">Pilih tanggal dan jam, lalu klik 🗂 Update Master Data dan pilih file Excel.</p>');
-  }else{
-    const U=upto(),T=tshList().filter(n=>!$('tsh').value||n===$('tsh').value);
-    const up=S.pos[$('tgl').value+'|'+j];
-    const filled=t=>up?!!up[t.nama]:!!(S.data[key(j,t)]&&S.data[key(j,t)].some(x=>x!=null));
-    const belum=L.filter(t=>!filled(t)).map(t=>esc(t.nama));
-    const tb=(first,body,foot)=>'<table><thead><tr>'+first+'</tr></thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table>';
-    const head=n=>'<th>'+n+'</th><th>Sales</th><th>Trx</th>'+KAT.map(k=>'<th>'+k+'</th>').join('');
-    const line=(label,a)=>'<tr><td>'+label+'</td><td><b>'+fmt(pos(a,j))+'</b></td><td>'+fmt(pos(a,j,1))+'</td>'+sum(a,U).map(n=>'<td>'+fmt(n)+'</td>').join('')+'</tr>';
-    const nums=a=>'<td><b>'+fmt(pos(a,j))+'</b></td><td>'+fmt(pos(a,j,1))+'</td>'+sum(a,U).map(n=>'<td>'+fmt(n)+'</td>').join('');
-    const perToko=T.map(n=>{const g=L.filter(t=>t.tsh===n);return '<tr class="grp"><td></td><td>'+esc(n)+'</td>'+nums(g)+'</tr>'+g.sort((a,b)=>pos([b],j)-pos([a],j)).map(t=>'<tr><td class="c">'+esc(t.code||'-')+'</td><td>'+esc(t.nama)+'</td>'+nums([t])+'</tr>').join('')}).join('');
-    const tren=U.map((h,i)=>'<tr><td>'+h+'</td><td>'+(S.pos[$('tgl').value+'|'+h]?fmt(pos(L,h)-(i?pos(L,U[i-1]):0)):'-')+'</td>'+sum(L,[h]).map(n=>'<td>'+fmt(n)+'</td>').join('')+'</tr>').join('');
-    $('app').innerHTML=card('Per TSH s.d. pukul '+j,tb(head('TSH'),T.map(n=>line(esc(n),L.filter(t=>t.tsh===n))).join(''),line('TOTAL',L)))
-      +card('Per toko per TSH s.d. pukul '+j+' (urut sales tertinggi)','<table class="st">'+'<thead><tr><th>SAP Code</th><th>Store Name</th><th>Sales</th><th>Trx</th>'+KAT.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+perToko+'</tbody><tfoot><tr><td></td><td>TOTAL</td>'+nums(L)+'</tr></tfoot></table>')
-      +card('Tambahan per 2 jam',tb('<th>Jam</th><th>Sales</th>'+KAT.map(k=>'<th>'+k+'</th>').join(''),tren,''))
-      +card('Belum update pukul '+j+' ('+belum.length+' toko)',belum.join(', ')||'Semua toko sudah update ✅');
-  }
+let DATA={"stores":[],"rows":[],"name":"","at":""};
+const REGION='REGION 5';
+const TABS=['SEMUA HP','APPLE','SAMSUNG','XIAOMI','OPPO','VIVO','OPERATOR & RC','ACC','INFINIX','TECNO','MOTOROLA','ZTE & ITEL','HUAWEI','HONOR','REALME'];
+const F0={brand:'',lob:'',tsh:'',site:'',q:'',empty:false,lvl:'lob',sort:'',dir:-1,metric:'q'};
+let F=Object.assign({tab:'SEMUA HP',open:{}},F0),CSV=[];
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),enc=s=>encodeURIComponent(s).replace(/'/g,'%27'),fmt=n=>n?n.toLocaleString('id-ID'):'&ndash;';
+function parse(wb){
+  const sheet=n=>{const k=wb.SheetNames.find(x=>x.trim().toLowerCase()===n);if(!k)throw new Error('Sheet "'+n+'" tidak ada');return XLSX.utils.sheet_to_json(wb.Sheets[k],{defval:''});};
+  const T=v=>String(v).trim(),brand={};
+  sheet('master kategori').forEach(r=>brand[T(r.article_code)]=T(r.brand_name).toUpperCase());
+  const stores=sheet('sto').filter(r=>T(r['STORE NAME'])).map(r=>[T(r['SAP CODE']),T(r['STORE NAME']),T(r['TSH (Nama KTP)']).toUpperCase(),T(r['LOB (Nama KTP)']).toUpperCase()]);
+  const rows=sheet('data sales').filter(r=>T(r['Kode Toko'])).map(r=>{
+    const cat=T(r.Kategori);let b=brand[T(r.Material)]||T(r.Deskripsi).split(' ')[0].toUpperCase();
+    if(b==='IPHONE')b='APPLE';if(b==='IFX')b='INFINIX';
+    return [T(r['Kode Toko']),T(r['Nama Toko']),T(r.TSH).toUpperCase(),cat,b,T(r['Model Type Detail']).toUpperCase(),Number(r.Qty)||0,Number(r.Omzet)||0];});
+  return {stores,rows};
 }
-JAM.forEach(j=>$('jam').add(new Option('Jam '+j,j)));
-const now=new Date();
-$('tgl').value=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
-$('jam').value=[...JAM].reverse().find(j=>parseInt(j)<=now.getHours())||JAM[0];
-['tgl','jam','tsh'].forEach(i=>$(i).onchange=render);
-document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{V=b.dataset.v;render()});
-$('xl').onclick=()=>$('xf').click();
-$('xf').onchange=async e=>{try{
-  const wb=XLSX.read(await e.target.files[0].arrayBuffer());
-  const R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]),by={};
-  let nToko=0;
-  R.forEach(r=>{let nama=String(r['Site Desc.']||'').trim();const d=r['Transaction Date'],tsh=String(r['TSH']||'').trim();if(!nama)return;
-    nama=(find(nama)||{nama}).nama;addToko(nama);nToko++;const s=find(nama);if(tsh&&!s.code)s.tsh=tsh;
-    if(d==null||r['Amount main Issuer']==null)return;
-    let tgl;if(typeof d==='number'){const c=XLSX.SSF.parse_date_code(d);tgl=c.y+'-'+String(c.m).padStart(2,'0')+'-'+String(c.d).padStart(2,'0')}else{const m=String(d).match(/(\d{2})[.\/-](\d{2})[.\/-](\d{4})/);tgl=m?m[3]+'-'+m[2]+'-'+m[1]:String(d).slice(0,10)}
-    const no=String(r['POS Number / Order Number']),retur=no.startsWith('R');
-    const a=((by[tgl]=by[tgl]||{})[nama]=by[tgl][nama]||[0,new Set()]);
-    a[0]+=(retur?-1:1)*(Number(r['Amount main Issuer'])||0);if(!retur)a[1].add(no)});
-  const days=Object.keys(by).sort();if(!nToko)throw 0;
-  if(!days.length){save();render();alert('Daftar toko diperbarui');e.target.value='';return}
-  days.forEach(d=>{const o={};for(const n in by[d]){addToko(n);o[n]=[by[d][n][0],by[d][n][1].size]}S.pos[d+'|'+$('jam').value]=o});
-  $('tgl').value=days[days.length-1];save();V='rekap';render();alert('Master data masuk untuk jam '+$('jam').value)
-}catch(err){alert('Excel tidak terbaca. Pastikan ada kolom Site Desc. (format By Payment).')}e.target.value=''};
-$('rst').onclick=()=>{if(!confirm('Hapus semua toko dan data di browser ini?'))return;S={toko:[],data:{},pos:{}};fix();save();render()};
-$('wa').onclick=()=>{const L=shown(),U=upto(),v=sum(L,U);
-  const text=['*UPDATE SALES '+$('tgl').value.split('-').reverse().join('-')+' s.d. '+$('jam').value+'*','',...KAT.map((k,i)=>v[i]?k+': '+fmt(v[i]):null).filter(Boolean),'*Total Sales: '+fmt(pos(L,$('jam').value))+'* ('+fmt(pos(L,$('jam').value,1))+' trx)','',...tshList().filter(n=>L.some(t=>t.tsh===n)).map(n=>n+': '+fmt(pos(L.filter(t=>t.tsh===n),$('jam').value)))].join('\n');
-  navigator.clipboard.writeText(text).then(()=>alert('Teks sudah disalin'),()=>prompt('Salin manual:',text))};
-$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='sales_2jam_'+$('tgl').value+'.json';a.click()};
-$('imp').onclick=()=>$('file').click();
-$('file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());x.toko.forEach(t=>{if(!S.toko.some(s=>s.tsh===t.tsh&&s.nama===t.nama))S.toko.push(t)});Object.assign(S.data,x.data);Object.assign(S.pos,x.pos||{});fix();save();render()}catch(err){alert('File tidak valid')}e.target.value=''};
+async function load(f){if(!f)return;try{DATA=parse(XLSX.read(await f.arrayBuffer()));DATA.name=f.name;DATA.at=new Date().toLocaleString('id-ID');Object.assign(F,F0,{open:{}});render();}catch(e){alert('File tidak terbaca: '+e.message);}}
+function key(r){const[,,,cat,b,model]=r,t=F.tab;
+  if(t==='OPERATOR & RC')return cat==='XL'?'XL':cat==='Video Lite'?'VIDIO LITE':cat==='Repair Contract'?'REPAIR CONTRACT':null;
+  if(t==='ACC')return cat==='Aksesoris'?b:null;
+  if(cat!=='Device')return null;
+  if(t==='SEMUA HP')return b;
+  if(t==='ZTE & ITEL')return b==='ZTE'||b==='ITEL'?b:null;
+  return b===t?model:null;}
+function set(k,v){v=k==='empty'?v:decodeURIComponent(v);if(k==='tab'){F.brand='';F.sort='';}if(k==='lob'){F.tsh='';F.site='';}if(k==='tsh')F.site='';if(k==='lvl')F.open={};if(k==='sort')F.dir=F.sort===v?-F.dir:-1;F[k]=v;render();}
+function reset(){Object.assign(F,F0,{open:{}});render();}
+function toggle(k,def){k=decodeURIComponent(k);F.open[k]=!(k in F.open?F.open[k]:def);render();}
+const btn=(on,click,label)=>'<button class="'+(on?'on':'')+'" onclick="'+click+'">'+label+'</button>';
+const sel=(k,label,opts,all)=>'<label class="f">'+label+'<select onchange="set(\''+k+'\',encodeURIComponent(this.value))"><option value="">'+all+'</option>'+opts.map(o=>'<option'+(o===F[k]?' selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select></label>';
+function render(){
+  const m=F.metric==='q'?6:7,qty={},tot={},uniq=a=>[...new Set(a)].sort();
+  DATA.rows.forEach(r=>{const k=key(r);if(k===null)return;(qty[r[0]]=qty[r[0]]||{})[k]=(qty[r[0]][k]||0)+r[m];tot[k]=(tot[k]||0)+r[m];});
+  let all=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]||a.localeCompare(b));if(F.tab==='ZTE & ITEL')all=['ZTE','ITEL'];
+  const cols=all.includes(F.brand)?[F.brand]:all;
+  const map=new Map(DATA.stores.map(s=>[s[0],{code:s[0],name:s[1],tsh:s[2],lob:!s[3]||s[3]==='ARIS FACHRUDIN'?'MARDIANSAH':s[3]}]));
+  DATA.rows.forEach(r=>{if(!map.has(r[0]))map.set(r[0],{code:r[0],name:r[1],tsh:r[2]||'TANPA TSH',lob:'MARDIANSAH'});});
+  const sold=new Set(DATA.rows.map(r=>r[0]));
+  const stores=[...map.values()].filter(s=>sold.has(s.code)).map(s=>Object.assign(s,{q:qty[s.code]||{}})),q=F.q.trim().toUpperCase();
+  const byLob=stores.filter(s=>!F.lob||s.lob===F.lob),byTsh=byLob.filter(s=>!F.tsh||s.tsh===F.tsh);
+  const list=byTsh.filter(s=>(!F.site||s.name===F.site)&&(!q||(s.name+' '+s.code).toUpperCase().includes(q))&&(F.empty||cols.some(c=>s.q[c])));
+  const sum=a=>{const o={};a.forEach(s=>cols.forEach(c=>o[c]=(o[c]||0)+(s.q[c]||0)));return o;},cells=o=>cols.map(c=>'<td>'+fmt(o[c]||0)+'</td>').join('')+'<td><b>'+fmt(cols.reduce((n,c)=>n+(o[c]||0),0))+'</b></td>';
+  const cmp=(a,b)=>(F.sort?((a.q[F.sort]||0)-(b.q[F.sort]||0))*F.dir:0)||a.label.localeCompare(b.label);
+  const ths=cols.map(c=>'<th title="'+esc(c)+'" onclick="set(\'sort\',\''+enc(c)+'\')">'+esc(c)+(F.sort===c?(F.dir<0?' ▼':' ▲'):'')+'</th>').join('')+'<th>TOTAL</th>';
+  CSV=[['LOB','TSH','SITE CODE','STORE',...cols]];let body='';
+  const node=(k,def,pad,tag,label,n,o)=>{const open=k in F.open?F.open[k]:def;body+='<tr class="g" onclick="toggle(\''+enc(k)+'\','+def+')"><td class="l" style="padding-left:'+pad+'px">'+(open?'▼':'▶')+' <small>'+tag+'</small> '+esc(label)+'</td><td>'+n+'</td>'+cells(o)+'</tr>';return open;};
+  const group=(a,p)=>uniq(a.map(s=>s[p])).map(k=>{const l=a.filter(s=>s[p]===k);return{label:k,list:l,q:sum(l)};}).sort(cmp);
+  const lobs=group(list,'lob');
+  lobs.forEach(L=>{const oL=node(L.label,F.lvl!=='lob',10,'LOB',L.label,L.list.length,L.q);
+    group(L.list,'tsh').forEach(T=>{const oT=oL&&node(L.label+'|'+T.label,F.lvl==='store',28,'TSH',T.label,T.list.length,T.q);
+      T.list.map(s=>({label:s.name,s,q:s.q})).sort(cmp).forEach(({s})=>{CSV.push([s.lob,s.tsh,s.code,s.name,...cols.map(c=>s.q[c]||0)]);
+        if(oT)body+='<tr><td class="l" style="padding-left:52px"><small>'+esc(s.code)+'</small> '+esc(s.name)+'</td><td></td>'+cells(s.q)+'</tr>';});});});
+  const reg=cells(sum(stores));
+  $('tabs').innerHTML=TABS.map(t=>btn(F.tab===t,"set('tab','"+enc(t)+"')",esc(t))).join('');
+  $('info').textContent=DATA.name?DATA.name+' · dimuat '+DATA.at:'Belum ada data. Klik Update Sales.';
+  $('app').innerHTML='<div class="box bar">'+sel('brand','Brand / tipe',all,'Semua')+btn(F.metric==='q',"set('metric','q')",'Qty')+btn(F.metric==='v',"set('metric','v')",'Omzet')+'</div>'
+   +'<div class="box"><h2>Sales all region <small>'+esc(F.tab)+'</small></h2><div class="sc"><table><thead><tr><th class="l">Region</th>'+ths+'</tr></thead><tbody><tr><td class="l">'+REGION+'</td>'+reg+'</tr></tbody><tfoot><tr><td class="l">Total</td>'+reg+'</tr></tfoot></table></div></div>'
+   +'<div class="box"><h2>'+REGION+' · LOB → TSH → Store <small>'+list.length+' toko</small></h2><div class="bar">'
+   +sel('lob','LOB',uniq(stores.map(s=>s.lob)),'All')+sel('tsh','TSH',uniq(byLob.map(s=>s.tsh)),'All')+sel('site','Site desc',uniq(byTsh.map(s=>s.name)),'All ('+byTsh.length+')')
+   +'<label class="f">Search store<input type="search" placeholder="nama / kode, lalu Enter" value="'+esc(F.q)+'" onchange="set(\'q\',encodeURIComponent(this.value))"></label>'
+   +'<span class="bar" style="align-items:center">Show down to '+[['lob','LOB'],['tsh','TSH'],['store','Store']].map(([v,t])=>btn(F.lvl===v,"set('lvl','"+v+"')",t)).join('')+btn(false,'reset()','Reset')+'</span></div>'
+   +'<div class="sc"><table><thead><tr><th class="l">LOB / TSH / Store</th><th>Stores</th>'+ths+'</tr></thead><tbody>'+(body||'<tr><td class="l">Tidak ada data untuk filter ini</td></tr>')+'</tbody><tfoot><tr><td class="l">Total '+REGION+'</td><td>'+list.length+'</td>'+cells(sum(list))+'</tr></tfoot></table></div><p><small>'+(F.metric==='q'?'Qty':'Omzet')+' dari sheet Data Sales. Klik baris LOB atau TSH untuk buka/tutup, atau pakai <b>Show down to</b>. Klik judul kolom untuk mengurutkan.</small></p></div>';
+  icons();
+}
+function csv(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+CSV.map(r=>r.map(c=>{let s=String(c);if(/^[=+\-@]/.test(s)&&isNaN(c))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';}).join(',')).join('\r\n')],{type:'text/csv'}));a.download='update_sales.csv';a.click();}
+async function share(simpan){
+  const doc=document.documentElement.cloneNode(true);
+  ['tabs','info','app'].forEach(i=>doc.querySelector('#'+i).innerHTML='');
+  const sc=[...doc.querySelectorAll('script')].find(x=>x.textContent.includes('let DATA='));
+  sc.textContent=sc.textContent.replace(/let DATA=[\s\S]*?;\nconst REGION/,()=>'let DATA='+JSON.stringify(DATA).replace(/</g,'\\u003c')+';\nconst REGION');
+  const file=new File(['<!DOCTYPE html>\n'+doc.outerHTML],'update-sales.html',{type:'text/html'});
+  if(!simpan&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Update Sales'});return;}catch(e){if(e.name==='AbortError')return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+  alert((simpan?'File disimpan':'Menu bagikan tidak terbuka')+'. Cek folder Download untuk '+file.name+', lalu lampirkan sebagai Dokumen di WhatsApp atau email.');
+}
+function icons(){
+  document.querySelectorAll('#app .box h2').forEach(h=>{const b=document.createElement('button');b.textContent='📷';b.title='Capture & bagikan tabel ini';b.setAttribute('aria-label',b.title);b.className='cap';b.style.marginLeft='8px';b.onclick=()=>capture(h.parentNode);h.appendChild(b);});
+}
+async function capture(box){
+  if(!window.html2canvas)return alert('Butuh internet untuk capture');
+  const label=F.tab+(F.brand?' - '+F.brand:'')+' ('+(F.metric==='q'?'Qty':'Omzet')+')';
+  const w=Math.max(box.offsetWidth,...[...box.querySelectorAll('table')].map(t=>t.scrollWidth+32));
+  box.setAttribute('data-cap','1');
+  let c;
+  try{c=await html2canvas(box,{scale:2,windowWidth:Math.max(document.documentElement.clientWidth,w+64),backgroundColor:getComputedStyle(document.body).backgroundColor,
+    ignoreElements:e=>e.classList&&(e.classList.contains('cap')||e.classList.contains('bar')),
+    onclone:d=>{const x=d.querySelector('[data-cap]');x.style.width=w+'px';x.style.maxWidth='none';x.querySelectorAll('.sc').forEach(s=>{s.style.overflow='visible';s.style.maxHeight='none';});
+      const t=d.createElement('div');t.style.fontWeight='bold';t.textContent=label+(DATA.at?' · '+DATA.at:'');x.prepend(t);}});}
+  finally{box.removeAttribute('data-cap');}
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const file=new File([blob],label.replace(/[^A-Za-z0-9]+/g,'_')+'.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:label});return;}catch(e){if(e.name==='AbortError')return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+}
+function png(){if(!window.html2canvas)return alert('Butuh internet untuk Save PNG');html2canvas(document.body,{scale:1.5}).then(c=>{const a=document.createElement('a');a.href=c.toDataURL();a.download='update_sales.png';a.click();});}
 render();
 </script></body></html>
