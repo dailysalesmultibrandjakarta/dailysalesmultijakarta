@@ -35,7 +35,7 @@ body{padding:0}#app{max-width:none;border-radius:0;min-height:100vh;padding:10px
 const URL_SB='https://uhjbwnjgsntfzpyodgrz.supabase.co',KEY='sb_publishable_vTIDrou2-E4ShGh-6Pz-rw_YE-_-2xN';
 const FILES=['Stock.xlsx','Master_Data_Area_Pak_Aris.xlsx'];
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=n=>n.toLocaleString('id-ID');
-let sb,rows=[],info={},rg='',trs=new Set(),view='cari',open='',date='-',ver='';
+let sb,rows=[],info={},rg='',trs=new Set(),view='cari',date='-',ver='';
 const norm=v=>String(v==null?'':v).trim().toUpperCase().replace(/\.0$/,'');
 function parse(wb){
   const sn=wb.SheetNames.find(n=>n.trim().toLowerCase()==='stock')||wb.SheetNames.find(n=>/stock/i.test(n)&&!/target/i.test(n));
@@ -89,7 +89,7 @@ function render(){
   $('steps').innerHTML=['Pilih varian','Pilih area','Lihat stok'].map((t,i)=>'<span class="step'+([q||b,rg||trs.size||s][i]?' ok':'')+'"><i>'+(i+1)+'</i>'+t+'</span>').join('');
   const list=a.filter(r=>view==='komp'?((q&&match(r,q))||(q2&&match(r,q2))):(!q||match(r,q)));
   $('sum').innerHTML=[['Total stok',fmt(total(list))],['Toko/Gudang',new Set(list.map(r=>r.p)).size],['Tanggal data',date]].map(c=>'<div class="card">'+c[0]+'<b>'+esc(c[1])+'</b></div>').join('');
-  $('hasil').hidden=!q;$('wrap').hidden=!!q;
+  $('hasil').hidden=!q;$('wrap').hidden=!!q||view!=='komp';
   if(q){
     const t={};list.forEach(r=>(t[r.p]=t[r.p]||[]).push(r));
     const area=r=>[r.rg,TR(r)].filter(Boolean).join(' • ');
@@ -107,9 +107,6 @@ function render(){
     const m={};list.forEach(r=>{const x=m[r.p]=m[r.p]||{n:N(r),a:0,b:0};if(match(r,q))x.a+=r.q;if(match(r,q2))x.b+=r.q;});
     $('tbl').innerHTML='<tr><th>Toko/Gudang</th><th>'+esc(q)+'</th><th>'+esc(q2)+'</th></tr>'+Object.values(m).sort((x,y)=>x.n.localeCompare(y.n)).map(x=>'<tr><td>'+esc(x.n)+'</td><td>'+fmt(x.a)+'</td><td>'+fmt(x.b)+'</td></tr>').join('');return;
   }
-  const g={};list.forEach(r=>{const x=g[r.art]=g[r.art]||{art:r.art,name:r.name,q:0,l:[]};x.q+=r.q;x.l.push(r);});
-  const p=Object.values(g).sort((x,y)=>y.q-x.q);
-  $('tbl').innerHTML='<tr><th>Produk ('+p.length+')</th><th>Stok</th></tr>'+p.slice(0,200).map(x=>'<tr class="p" data-a="'+esc(x.art)+'"><td>'+esc(x.name)+'<br><small>'+esc(x.art)+'</small></td><td><b>'+fmt(x.q)+'</b></td></tr>'+(x.art===open?x.l.sort((i,j)=>j.q-i.q).map(r=>'<tr class="s"><td>'+esc(r.p+' · '+N(r))+'</td><td>'+fmt(r.q)+'</td></tr>').join(''):'')).join('')+(p.length>200?'<tr><td>Tampil 200 teratas, gunakan pencarian.</td><td></td></tr>':'');
 }
 async function publish(){
   let t='';try{t=localStorage.getItem('gh_token')||'';}catch(e){}
@@ -133,7 +130,6 @@ $('tr').onclick=e=>{const t=e.target.dataset.t;if(t===undefined)return;if(!t)trs
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));$('q2').hidden=view!=='komp';$('title').textContent=view==='komp'?'Komparasi stok':'Cari stok';render();});
 $('dk').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('dark',d?'1':'');}catch(e){}};
 try{if(localStorage.getItem('dark'))document.documentElement.classList.add('dark');}catch(e){}
-$('tbl').onclick=e=>{const t=e.target.closest('tr.p');if(t){open=open===t.dataset.a?'':t.dataset.a;render();}};
 function formLogin(){
   $('login').innerHTML='<input id="em" type="email" autocomplete="username" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="go">Masuk</button>';
   $('login').hidden=false;$('go').onclick=masuk;
