@@ -12973,6 +12973,9 @@ render();
 #dosx .kat{display:flex;gap:4px}#dosx .kat button[aria-pressed="true"]{background:#1f2f5f;color:#fff}
 #dosx .br select{min-width:170px}
 #dosx .isi{display:grid;grid-template-columns:repeat(4,minmax(0,110px));gap:6px;flex:1;min-width:280px}#dosx .isi label{align-content:end}#dosx .isi input{width:100%}
+#dosx .au{text-transform:uppercase}#dosx .s:has(#dx-toko){max-height:none}
+#dosx #dx-toko td:first-child{text-align:center;width:90px}
+#dosx #dx-toko tr.h td{background:#edd3a6;color:#14203a;font-weight:800}#dosx #dx-toko tr.tot td{font-weight:800;border-top:3px solid #1f2f5f}
 #dosx.satu #dx-det th:first-child,#dosx.satu #dx-det td:first-child:not([colspan]){display:none}
 </style>
 <div id="dosx" hidden>
@@ -13003,7 +13006,9 @@ let kat='';
 /* Pilihan filter brand: sama dengan kartu Pencapaian by Brand, tanpa Lamina */
 const BRAND=['Vivo','Oppo','Samsung','Xiaomi','Apple','Infinix','Realme','Huawei','Honor','Tecno','iQoo','Sharp','ADVAN','Motorola','ZTE','ITEL','LENOVO','ASUS','NOKIA'];
 const kunciBrand=b=>normalizeBrandKey(b).replace(/\s+/g,'');
-function tsh(t){const r=!manual&&typeof state!=='undefined'&&state.raw,a=r&&r.areaByStore&&r.areaByStore[t];return a?((r.tshByArea&&r.tshByArea[a])?r.tshByArea[a]+' ('+a+')':a):'Tanpa TSH'}
+function tsh(t){const r=!manual&&typeof state!=='undefined'&&state.raw,a=r&&r.areaByStore&&r.areaByStore[t];return a?((r.tshByArea&&r.tshByArea[a])?a+' · '+r.tshByArea[a]:a):'Tanpa TSH'}
+const urut=(a,b)=>(a==='Tanpa TSH')-(b==='Tanpa TSH')||a.localeCompare(b,'id',{numeric:true});
+const sap=t=>(typeof state!=='undefined'&&state.rawFull&&state.rawFull.sapCodes||{})[t]||'-';
 /* Toko lain yang punya stok barang sama: se-TSH dulu, lalu yang kelebihan stoknya paling banyak */
 function donor(all){const tgt=num($('tgt').value),by=new Map();
  all.forEach(d=>{if(d.stok>0){const k=d.art||d.barang;if(!by.has(k))by.set(k,[]);by.get(k).push({toko:d.toko,tsh:d.tsh,stok:d.stok,sisa:Math.floor(d.stok-Math.ceil(tgt*d.avg-1e-9))})}});
@@ -13027,16 +13032,18 @@ function render(){
  $('brand').innerHTML='<option value="">Semua brand</option>'+merek.map(m=>`<option value="${kunciBrand(m)}">${m}</option>`).join('');$('brand').value=pilih;
  const all=perKat.filter(d=>!pilih||d.brand===pilih).map(calc);all.forEach(d=>d.tsh=tsh(d.toko));donor(all);const t=$('ft').value,base=all.filter(d=>!t||d.toko===t);
  $('kpi').innerHTML=Object.keys(ST).map(s=>`<button style="--w:${ST[s]}" class="${fs===s?'on':''}" data-s="${s}">${s}<b>${base.filter(d=>d.status===s).length}</b></button>`).join('');
- const g={};all.forEach(d=>{const o=g[d.toko]||(g[d.toko]={s:0,a:0,k:0,o:0});o.s+=Math.max(d.stok,0);o.a+=d.avg;o.o+=d.order;if(d.status==='Habis'||d.status==='Kritis')o.k++});
- $('toko').innerHTML='<tr><th>Toko</th><th>Stok</th><th>Terjual/hari</th><th>DOS</th><th>Barang habis/kritis</th><th>Saran order</th></tr>'+Object.keys(g).sort().map(n=>{const o=g[n];return`<tr><td>${esc(n)}</td><td>${fmt(o.s)}</td><td style="text-align:right">${fmt(o.a,1)}</td><td>${fmt(o.a?o.s/o.a:Infinity,1)}</td><td>${o.k}</td><td>${fmt(o.o)}</td></tr>`}).join('');
+ const baru=()=>({s:0,a:0,k:0,o:0}),tambah=(o,d)=>{o.s+=Math.max(d.stok,0);o.a+=d.avg;o.o+=d.order;if(d.status==='Habis'||d.status==='Kritis')o.k++};
+ const per={},total=baru();all.forEach(d=>{const x=per[d.tsh]||(per[d.tsh]={sum:baru(),toko:{}});tambah(x.toko[d.toko]||(x.toko[d.toko]=baru()),d);tambah(x.sum,d);tambah(total,d)});
+ const angka=o=>`<td>${fmt(o.s)}</td><td>${fmt(o.a,1)}</td><td>${fmt(o.a?o.s/o.a:Infinity,1)}</td><td>${fmt(o.k)}</td><td>${fmt(o.o)}</td>`;
+ $('toko').innerHTML='<tr><th>SAP Code</th><th>Store Name</th><th>Stok</th><th>Terjual/hari</th><th>DOS</th><th>Habis/kritis</th><th>Saran order</th></tr>'+Object.keys(per).sort(urut).map(n=>`<tr class="h"><td></td><td class="au">${esc(n)}</td>${angka(per[n].sum)}</tr>`+Object.keys(per[n].toko).sort(urut).map(t=>`<tr><td>${esc(sap(t))}</td><td>${esc(t)}</td>${angka(per[n].toko[t])}</tr>`).join('')).join('')+`<tr class="tot"><td></td><td>TOTAL</td>${angka(total)}</tr>`;
  const q=$('q').value.toLowerCase();
  view=base.filter(d=>(!fs||d.status===fs)&&d.barang.toLowerCase().includes(q)).sort((a,b)=>{const x=a[sk],y=b[sk];return dir*(typeof x==='string'?x.localeCompare(y):x===y?0:x>y?1:-1)});
  const cols=[['toko','Toko'],['barang','Barang'],['stok','Stok'],['jual','Terjual'],['avg','Per hari'],['dos','DOS (hari)'],['status','Status'],['order','Saran order']];
  const baris=d=>`<tr><td>${esc(d.toko)}</td><td>${esc(d.barang)}</td><td>${fmt(d.stok)}</td><td>${fmt(d.jual)}</td><td>${fmt(d.avg,2)}</td><td><b>${fmt(d.dos,1)}</b></td><td><span class="t" style="background:${ST[d.status]}">${d.status}</span></td><td>${fmt(d.order)}</td><td class="d">${d.order?d.dari.map(x=>`<div><b>${esc(x.toko)}</b> ${x.kirim?'bisa kirim '+fmt(x.kirim):'stok terbatas'} <span class="m">(stok ${fmt(x.stok)}${x.lain?', beda TSH':''})</span></div>`).join('')||'<span class="m">Tidak ada toko yang punya stok, ajukan order</span>':'-'}</td></tr>`;
  const grup={};view.forEach(d=>(grup[d.tsh]=grup[d.tsh]||[]).push(d));
- const nama=Object.keys(grup).sort((a,b)=>a.localeCompare(b,'id',{numeric:true})),otomatis=nama.length===1||!!t||!!q;
+ const nama=Object.keys(grup).sort(urut),otomatis=nama.length===1||!!t||!!q;
  $('det').innerHTML='<tr>'+cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')+'<th>Ambil stok dari</th></tr>'+(nama.map(n=>{const L=grup[n],on=otomatis||buka.has(n);
-  return `<tr class="g"><td colspan="9"><button data-g="${esc(n)}" aria-expanded="${on}">${on?'▾':'▸'} TSH ${esc(n)}: ${new Set(L.map(d=>d.toko)).size} toko, ${fmt(L.filter(d=>d.status==='Habis'||d.status==='Kritis').length)} habis/kritis, saran order ${fmt(L.reduce((s,d)=>s+d.order,0))}</button></td></tr>`
+  return `<tr class="g"><td colspan="9"><button data-g="${esc(n)}" aria-expanded="${on}">${on?'▾':'▸'} <span class="au">${esc(n)}</span>: ${new Set(L.map(d=>d.toko)).size} toko, ${fmt(L.filter(d=>d.status==='Habis'||d.status==='Kritis').length)} habis/kritis, saran order ${fmt(L.reduce((s,d)=>s+d.order,0))}</button></td></tr>`
    +(on?L.slice(0,100).map(baris).join('')+(L.length>100?`<tr><td colspan="9">Menampilkan 100 dari ${fmt(L.length)} baris. Pilih toko atau cari barang; unduhan Excel berisi semuanya.</td></tr>`:''):'')}).join('')||'<tr><td colspan="9">Belum ada data untuk ditampilkan.</td></tr>')}
 const noLib=()=>{if(window.XLSX)return false;$('msg').textContent='Fitur file butuh internet. Muat ulang halaman, atau pakai cara tempel.';return true};
 function save(aoa,name){if(noLib())return;const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'DOS');XLSX.writeFile(wb,name)}
