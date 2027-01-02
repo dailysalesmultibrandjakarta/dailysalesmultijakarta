@@ -2545,6 +2545,7 @@ function parseWorkbook(wb, fileName){
   const areaByStore = {}; // site_desc -> nama area (dari kolom 'by area' di Master Data / sheet 'By Area ...')
   const categoriesSeen = new Set();
   const artBrandMap = {}; // artikel -> brand (dari Master Data)
+  const artNameMap = {}; // artikel -> nama barang (dari Master Data)
   const soldMap = {}, devMap = {}; // penjualan per (tanggal, toko, article) utk DOS di Stock Monitoring
   for (let i=headerIdx+1;i<dataRows.length;i++){
     const row = dataRows[i];
@@ -2603,6 +2604,7 @@ function parseWorkbook(wb, fileName){
     if (brand && col.article!==-1 && row[col.article]!=null){ const _na = normArticle(row[col.article]); if (_na && !artBrandMap[_na]) artBrandMap[_na] = brand; } // brand per artikel, dipakai sheet Stock format nomor seri
     if (col.by_area!==-1 && row[col.by_area]!=null && !areaByStore[siteDesc]){ const _ar = String(row[col.by_area]).trim().toUpperCase().replace(/\s+/g,' '); if (_ar && isValidAreaName(_ar)) areaByStore[siteDesc] = _ar; }
     const itemName = col.item_name!==-1 && row[col.item_name]!=null? String(row[col.item_name]).trim() : '';
+    if (itemName && col.article!==-1 && row[col.article]!=null) artNameMap[normArticle(row[col.article])] = itemName;
     // PRE ORDER (Xiaomi 18 Series / Reno 17): dibaca dari kolom "Ket PO" di Master Data, dikumpulkan SEBELUM filter PO(N)/PO iPhone di bawah
     // supaya penjualan pre order tetap terbaca. Cocok bila Ket PO berlabel PO/Pre Order dan memuat nama produk, atau Ket PO berlabel PO + nama barang cocok.
     // Item PO (N) (nama barang memuat "PO(N)" / "PO (N)", mis. VIVO V80 8/512GB GREEN PO(N)) TIDAK dihitung di dashboard (qty, value, AR, SOB, racing, stock/DOS).
@@ -2801,7 +2803,7 @@ function parseWorkbook(wb, fileName){
 
   /* ---- Stock: sheet "Stock" di Master Data (cadangan). Bila file Stock.xlsx tersedia, data itu yang dipakai (lihat applyExtStock). ---- */
   let stockObj = null;
-  const stockSales = {sold: Object.keys(soldMap).map(function(k){ return soldMap[k]; }), dev: devMap, brand: artBrandMap};
+  const stockSales = {sold: Object.keys(soldMap).map(function(k){ return soldMap[k]; }), dev: devMap, brand: artBrandMap, name: artNameMap};
   if (stockSheetName && STOCK_ALLOWED && wb.Sheets[stockSheetName]) try{
     const ps = parseStockWs(wb.Sheets[stockSheetName]);
     if (ps){ ps.rows.forEach(function(r){ if (!r[3]) r[3] = artBrandMap[r[1]] || 'LAINNYA'; }); stockObj = Object.assign(ps, {sold: stockSales.sold, dev: devMap, src: 'sheet Stock (Master Data)'}); }
@@ -12963,6 +12965,8 @@ render();
 #dosx .top{display:flex;align-items:center;gap:10px}#dosx .top a{color:var(--muted);font-weight:800;text-decoration:none}#dosx h1{font-size:20px;margin:0;flex:1}
 #dosx .k{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));margin-top:8px}#dosx .k button{padding:6px 10px;font-size:12px}#dosx .k b{font-size:20px}
 #dosx #dx-det td:nth-child(2){white-space:normal;min-width:130px}
+#dosx #dx-det td.d{text-align:left;white-space:normal;min-width:260px;font-size:12px}
+#dosx #dx-det tr.g td{text-align:left;padding:0}#dosx #dx-det tr.g button{position:sticky;left:0;border:0;background:transparent;text-align:left;white-space:normal;max-width:min(92vw,700px)}
 #dosx.satu #dx-det th:first-child,#dosx.satu #dx-det td:first-child:not([colspan]){display:none}
 </style>
 <div id="dosx" hidden>
@@ -12992,6 +12996,16 @@ render();
 if (location.hash === '#stock') (function(){
 const $=id=>document.getElementById('dx-'+id);
 let manual=false,sig=[],ver=0;
+const buka=new Set();
+function tsh(t){const r=!manual&&typeof state!=='undefined'&&state.raw,a=r&&r.areaByStore&&r.areaByStore[t];return a?((r.tshByArea&&r.tshByArea[a])?r.tshByArea[a]+' ('+a+')':a):'Tanpa TSH'}
+/* Toko lain yang punya stok barang sama: se-TSH dulu, lalu yang kelebihan stoknya paling banyak */
+function donor(all){const tgt=num($('tgt').value),by=new Map();
+ all.forEach(d=>{if(d.stok>0){const k=d.art||d.barang;if(!by.has(k))by.set(k,[]);by.get(k).push({toko:d.toko,tsh:d.tsh,stok:d.stok,sisa:Math.floor(d.stok-Math.ceil(tgt*d.avg-1e-9))})}});
+ all.forEach(d=>{d.dari=[];if(!d.order)return;
+  const c=(by.get(d.art||d.barang)||[]).filter(x=>x.toko!==d.toko),lebih=c.filter(x=>x.sisa>0);
+  d.dari=(lebih.length?lebih:c).sort((a,b)=>(b.tsh===d.tsh)-(a.tsh===d.tsh)||b.sisa-a.sisa||b.stok-a.stok).slice(0,3)
+   .map(x=>({toko:x.toko,lain:x.tsh!==d.tsh,stok:x.stok,kirim:x.sisa>0?Math.min(x.sisa,d.order):0}))})}
+const teksDari=d=>d.order?(d.dari.map(x=>`${x.toko}: ${x.kirim?'bisa kirim '+x.kirim:'stok terbatas'} (stok ${x.stok})${x.lain?', beda TSH':''}`).join('; ')||'Tidak ada toko yang punya stok, ajukan order'):'';
 const ST={Habis:'#b91c1c',Kritis:'#ea580c',Aman:'#15803d',Berlebih:'#2563eb','Tidak laku':'#6b7280'};
 let data=[],fs='',sk='dos',dir=1,view=[];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -13019,14 +13033,19 @@ function calc(d){const hr=hariPakai(),avg=Math.max(d.jual,0)/hr,dos=avg>0?Math.m
  return{...d,avg,dos,status,order:Math.max(0,Math.ceil(num($('tgt').value)*avg-d.stok-1e-9))}}
 function render(){
  $('ft').closest('#dosx').classList.toggle('satu',new Set(data.map(d=>d.toko)).size<2);
- const all=data.map(calc),t=$('ft').value,base=all.filter(d=>!t||d.toko===t);
+ const all=data.map(calc);all.forEach(d=>d.tsh=tsh(d.toko));donor(all);const t=$('ft').value,base=all.filter(d=>!t||d.toko===t);
  $('kpi').innerHTML=Object.keys(ST).map(s=>`<button style="--w:${ST[s]}" class="${fs===s?'on':''}" data-s="${s}">${s}<b>${base.filter(d=>d.status===s).length}</b></button>`).join('');
  const g={};all.forEach(d=>{const o=g[d.toko]||(g[d.toko]={s:0,a:0,k:0,o:0});o.s+=Math.max(d.stok,0);o.a+=d.avg;o.o+=d.order;if(d.status==='Habis'||d.status==='Kritis')o.k++});
  $('toko').innerHTML='<tr><th>Toko</th><th>Stok</th><th>Terjual/hari</th><th>DOS</th><th>Barang habis/kritis</th><th>Saran order</th></tr>'+Object.keys(g).sort().map(n=>{const o=g[n];return`<tr><td>${esc(n)}</td><td>${fmt(o.s)}</td><td style="text-align:right">${fmt(o.a,1)}</td><td>${fmt(o.a?o.s/o.a:Infinity,1)}</td><td>${o.k}</td><td>${fmt(o.o)}</td></tr>`}).join('');
  const q=$('q').value.toLowerCase();
  view=base.filter(d=>(!fs||d.status===fs)&&d.barang.toLowerCase().includes(q)).sort((a,b)=>{const x=a[sk],y=b[sk];return dir*(typeof x==='string'?x.localeCompare(y):x===y?0:x>y?1:-1)});
  const cols=[['toko','Toko'],['barang','Barang'],['stok','Stok'],['jual','Terjual'],['avg','Per hari'],['dos','DOS (hari)'],['status','Status'],['order','Saran order']];
- $('det').innerHTML='<tr>'+cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')+'</tr>'+(view.slice(0,300).map(d=>`<tr><td>${esc(d.toko)}</td><td>${esc(d.barang)}</td><td>${fmt(d.stok)}</td><td>${fmt(d.jual)}</td><td>${fmt(d.avg,2)}</td><td><b>${fmt(d.dos,1)}</b></td><td><span class="t" style="background:${ST[d.status]}">${d.status}</span></td><td>${fmt(d.order)}</td></tr>`).join('')||'<tr><td colspan="8">Belum ada data untuk ditampilkan.</td></tr>')+(view.length>300?`<tr><td colspan="8">Menampilkan 300 dari ${fmt(view.length)} baris. Pilih toko atau cari barang; unduhan Excel berisi semuanya.</td></tr>`:'')}
+ const baris=d=>`<tr><td>${esc(d.toko)}</td><td>${esc(d.barang)}</td><td>${fmt(d.stok)}</td><td>${fmt(d.jual)}</td><td>${fmt(d.avg,2)}</td><td><b>${fmt(d.dos,1)}</b></td><td><span class="t" style="background:${ST[d.status]}">${d.status}</span></td><td>${fmt(d.order)}</td><td class="d">${d.order?d.dari.map(x=>`<div><b>${esc(x.toko)}</b> ${x.kirim?'bisa kirim '+fmt(x.kirim):'stok terbatas'} <span class="m">(stok ${fmt(x.stok)}${x.lain?', beda TSH':''})</span></div>`).join('')||'<span class="m">Tidak ada toko yang punya stok, ajukan order</span>':'-'}</td></tr>`;
+ const grup={};view.forEach(d=>(grup[d.tsh]=grup[d.tsh]||[]).push(d));
+ const nama=Object.keys(grup).sort((a,b)=>a.localeCompare(b,'id',{numeric:true})),otomatis=nama.length===1||!!t||!!q;
+ $('det').innerHTML='<tr>'+cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')+'<th>Ambil stok dari</th></tr>'+(nama.map(n=>{const L=grup[n],on=otomatis||buka.has(n);
+  return `<tr class="g"><td colspan="9"><button data-g="${esc(n)}" aria-expanded="${on}">${on?'▾':'▸'} TSH ${esc(n)}: ${new Set(L.map(d=>d.toko)).size} toko, ${fmt(L.filter(d=>d.status==='Habis'||d.status==='Kritis').length)} habis/kritis, saran order ${fmt(L.reduce((s,d)=>s+d.order,0))}</button></td></tr>`
+   +(on?L.slice(0,100).map(baris).join('')+(L.length>100?`<tr><td colspan="9">Menampilkan 100 dari ${fmt(L.length)} baris. Pilih toko atau cari barang; unduhan Excel berisi semuanya.</td></tr>`:''):'')}).join('')||'<tr><td colspan="9">Belum ada data untuk ditampilkan.</td></tr>')}
 function paste(){manual=true;const L=$('tx').value.split(/\r?\n/).filter(x=>x.trim());if(!L.length){$('msg').textContent='Kotak masih kosong. Tempel data dulu.';return}
  const sep=L[0].includes('\t')?'\t':L[0].includes(';')?';':',';load(L.map(l=>l.split(sep)))}
 const noLib=()=>{if(window.XLSX)return false;$('msg').textContent='Fitur file butuh internet. Muat ulang halaman, atau pakai cara tempel.';return true};
@@ -13036,7 +13055,7 @@ $('fl').onchange=async e=>{const f=e.target.files[0];if(!f||noLib())return;manua
 function save(aoa,name){if(noLib())return;const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'DOS');XLSX.writeFile(wb,name)}
 function template(){save([['Toko','Barang','Stok','Terjual']],'template_dos.xlsx')}
 function unduh(){if(!view.length){$('msg').textContent='Belum ada hasil untuk diunduh.';return}
- save([['Toko','Barang','Stok','Terjual','Per hari','DOS','Status','Saran order'],...view.map(d=>[d.toko,d.barang,d.stok,d.jual,+d.avg.toFixed(2),d.dos===Infinity?'-':+d.dos.toFixed(1),d.status,d.order])],'hasil_dos.xlsx')}
+ save([['TSH','Toko','Barang','Stok','Terjual','Per hari','DOS','Status','Saran order','Ambil stok dari'],...view.map(d=>[d.tsh,d.toko,d.barang,d.stok,d.jual,+d.avg.toFixed(2),d.dos===Infinity?'-':+d.dos.toFixed(1),d.status,d.order,teksDari(d)])],'hasil_dos.xlsx')}
 function demo(){manual=true;load([['Toko','Barang','Stok','Terjual'],['Toko A','HP Contoh 1',4,30],['Toko A','HP Contoh 2',0,12],['Toko A','Charger Contoh',90,45],['Toko B','HP Contoh 1',15,30],['Toko B','HP Contoh 2',8,0]])}
 /* Data otomatis: stok (Stock.xlsx / sheet Stock) + penjualan dari Master Data situs */
 function auto(){
@@ -13045,12 +13064,13 @@ function auto(){
  const end=f.date_max,span=calendarDaysInclusive(f.date_min,end),isi=Math.max(1,Math.floor(num($('hari').value))||30),hari=Math.min(isi,span);
  const start=addDaysISO(end,-(hari-1)),toko={},scope=new Set(),nama={},map=new Map();
  Object.keys(f.sapCodes||{}).forEach(d=>toko[f.sapCodes[d]]=d);
- ((state.raw||f).stores||[]).forEach(s=>{if(!state.selectedStore||s.site_desc===state.selectedStore)scope.add(s.site_desc)});
+ ((state.raw||f).stores||[]).forEach(s=>{scope.add(s.site_desc)});
  const ambil=(t,art)=>{const k=t+'|'+art;let o=map.get(k);if(!o)map.set(k,o={toko:t,art,barang:'',stok:0,jual:0});return o};
  S.rows.forEach(r=>{if(r[2])nama[r[1]]=r[2];const t=toko[r[0]];if(t&&scope.has(t))ambil(t,r[1]).stok+=r[4]});
  (S.sold||[]).forEach(r=>{if(r[0]>=start&&r[0]<=end&&scope.has(r[1]))ambil(r[1],r[2]).jual+=r[3]});
  data=[...map.values()].filter(d=>d.stok>0||d.jual>0);
- data.forEach(d=>d.barang=nama[d.art]||'Artikel '+d.art);
+ const master=(f.stockSales||{}).name||{};
+ data.forEach(d=>d.barang=nama[d.art]||master[d.art]||'Artikel '+d.art);
  const lama=$('ft').value,list=[...new Set(data.map(d=>d.toko))].sort();
  $('ft').innerHTML='<option value="">Semua toko</option>'+list.map(t=>`<option>${esc(t)}</option>`).join('');
  $('ft').value=list.includes(lama)?lama:'';
@@ -13062,7 +13082,8 @@ function sync(){$('up').hidden=!!state.locked;if(manual)return;const f=state.raw
  if(ver&&now.every((v,i)=>v===sig[i]))return;sig=now;ver++;auto()}
 const root=document.getElementById('dosx');
 root.addEventListener('click',e=>{const b=e.target.closest('button,th');if(!b)return;
- if(b.dataset.s){fs=fs===b.dataset.s?'':b.dataset.s;render()}
+ if(b.dataset.g!==undefined){const n=b.dataset.g;buka.has(n)?buka.delete(n):buka.add(n);render()}
+ else if(b.dataset.s){fs=fs===b.dataset.s?'':b.dataset.s;render()}
  else if(b.dataset.k){dir=sk===b.dataset.k?-dir:1;sk=b.dataset.k;render()}
  else if(b.dataset.a==='auto'){manual=false;ver=0;sync()}
  else if(b.dataset.a)({paste,template,demo,unduh})[b.dataset.a]()});
