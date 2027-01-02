@@ -10875,8 +10875,7 @@ window.addEventListener('hashchange', function(){ location.reload(); });
 function buildAppHTML(){
 
   const d = computeDerived();
-  if (STOCK_ONLY) return '<a href="portal.html" style="display:inline-block;margin:0 0 8px;color:var(--text-mid);font-weight:800;text-decoration:none;">&#8592; Menu</a>'
-    + renderHeader(d) + renderEmptyBanner();
+  if (STOCK_ONLY) return renderEmptyBanner();
   return renderHeader(d)
     + renderEmptyBanner()
     + '<div class="row1">' + renderKPI(d) + renderCategoryCard(d) + renderWeeklyCard(d) + '</div>'
@@ -10886,7 +10885,7 @@ function buildAppHTML(){
     + '<div class="row-top">' + renderTopStoreCard(d) + renderTopSalesCard(d) + '</div>'
     + renderSalesAchievementCard(d)
     + renderPaymentCard(d)
-    + renderStockCard(d)
+    + '<a href="#stock" style="display:block;margin:12px 0;padding:14px;border-radius:12px;background:#1f2f5f;color:#fff;font-weight:800;text-align:center;text-decoration:none;">&#128230; Buka Daily Of Stock</a>'
     + renderRacingPopup(d)
     + renderSamIncPopup(d) + renderSamSumPopup(d) + renderSamSchemePopup(d) + renderMotoSchemePopup(d);
 }
@@ -12961,24 +12960,26 @@ render();
 #dosx th{background:#1f2f5f;color:#fff;position:sticky;top:0;cursor:pointer}#dosx th,#dosx td{padding:7px 9px;border:1px solid var(--border);text-align:right}
 #dosx th:nth-child(-n+2),#dosx td:nth-child(-n+2){text-align:left}#dosx .t{padding:2px 8px;border-radius:20px;color:#fff;font-weight:700;font-size:12px}
 #dosx .m{color:var(--muted);font-size:12px}
+#dosx .top{display:flex;align-items:center;gap:10px}#dosx .top a{color:var(--muted);font-weight:800;text-decoration:none}#dosx h1{font-size:20px;margin:0;flex:1}
+#dosx .k{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));margin-top:8px}#dosx .k button{padding:6px 10px;font-size:12px}#dosx .k b{font-size:20px}
+#dosx #dx-det td:nth-child(2){white-space:normal;min-width:130px}
+#dosx.satu #dx-det th:first-child,#dosx.satu #dx-det td:first-child:not([colspan]){display:none}
 </style>
 <div id="dosx" hidden>
-<div class="m">DOS = stok ÷ rata-rata terjual per hari</div>
-<div id="dx-msg" role="status" style="margin-top:8px;font-weight:700"></div><section class="c"><h2>Atur perhitungan</h2><div class="r">
-<label>Data penjualan (hari)<input id="dx-hari" type="number" min="1" value="30"></label>
-<label>Kritis jika DOS di bawah<input id="dx-min" type="number" min="0" value="7"></label>
-<label>Target DOS order<input id="dx-tgt" type="number" min="0" value="14"></label>
-<label>Berlebih jika DOS di atas<input id="dx-max" type="number" min="0" value="30"></label></div></section>
-
+<div class="top"><a href="portal.html">← Menu</a><h1>Daily Of Stock</h1><button id="dx-up" hidden>Upload Stock</button></div>
+<div id="dx-msg" role="status" style="margin-top:8px;font-size:12px;color:var(--muted)"></div>
 <div class="k" id="dx-kpi"></div>
-
-<section class="c"><h2>Ringkasan per toko</h2><div class="s"><table id="dx-toko"></table></div></section>
-
 <section class="c"><h2>Detail barang</h2><div class="r">
 <select id="dx-ft" aria-label="Toko"></select><input id="dx-q" placeholder="Cari barang">
 <button data-a="unduh">Unduh hasil (Excel)</button></div>
 <div class="s" style="margin-top:8px"><table id="dx-det"></table></div>
 <div class="m">Saran order = (target DOS × rata-rata per hari) − stok, dibulatkan ke atas.</div></section>
+<section class="c"><h2>Ringkasan per toko</h2><div class="s"><table id="dx-toko"></table></div></section>
+<details class="c"><summary>Atur perhitungan</summary><div class="r" style="margin-top:8px">
+<label>Data penjualan (hari)<input id="dx-hari" type="number" min="1" value="30"></label>
+<label>Kritis jika DOS di bawah<input id="dx-min" type="number" min="0" value="7"></label>
+<label>Target DOS order<input id="dx-tgt" type="number" min="0" value="14"></label>
+<label>Berlebih jika DOS di atas<input id="dx-max" type="number" min="0" value="30"></label></div><div class="m">DOS = stok ÷ rata-rata terjual per hari</div></details>
 <details class="c"><summary>Pakai data sendiri (tempel atau pilih file)</summary>
 <div class="m">Siapkan 4 kolom: <b>Toko, Barang, Stok, Terjual</b>. Pilih file Excel/CSV, atau salin dari Excel (beserta judul kolom) lalu tempel di kotak.</div>
 <textarea id="dx-tx" placeholder="Toko	Barang	Stok	Terjual"></textarea>
@@ -12986,7 +12987,6 @@ render();
 <label>Atau pilih file<input type="file" id="dx-fl" accept=".xlsx,.xls,.csv" style="width:230px"></label>
 <button data-a="template">Unduh template</button><button data-a="demo">Lihat contoh</button></div>
 <div class="r" style="margin-top:8px"><button data-a="auto">Kembali ke data otomatis</button></div></details>
-
 </div>
 <script>
 if (location.hash === '#stock') (function(){
@@ -13018,6 +13018,7 @@ function calc(d){const hr=hariPakai(),avg=Math.max(d.jual,0)/hr,dos=avg>0?Math.m
  const status=avg===0?(d.stok>0?'Tidak laku':'Habis'):d.stok<=0?'Habis':dos<num($('min').value)?'Kritis':dos>num($('max').value)?'Berlebih':'Aman';
  return{...d,avg,dos,status,order:Math.max(0,Math.ceil(num($('tgt').value)*avg-d.stok-1e-9))}}
 function render(){
+ $('ft').closest('#dosx').classList.toggle('satu',new Set(data.map(d=>d.toko)).size<2);
  const all=data.map(calc),t=$('ft').value,base=all.filter(d=>!t||d.toko===t);
  $('kpi').innerHTML=Object.keys(ST).map(s=>`<button style="--w:${ST[s]}" class="${fs===s?'on':''}" data-s="${s}">${s}<b>${base.filter(d=>d.status===s).length}</b></button>`).join('');
  const g={};all.forEach(d=>{const o=g[d.toko]||(g[d.toko]={s:0,a:0,k:0,o:0});o.s+=Math.max(d.stok,0);o.a+=d.avg;o.o+=d.order;if(d.status==='Habis'||d.status==='Kritis')o.k++});
@@ -13057,7 +13058,7 @@ function auto(){
  render()}
 /* calc() membagi dengan isian hari; samakan dengan jumlah hari yang benar-benar dipakai */
 function hariPakai(){const f=!manual&&typeof state!=='undefined'&&state.rawFull,h=Math.max(num($('hari').value)||30,1);return f&&f.date_min?Math.min(h,calendarDaysInclusive(f.date_min,f.date_max)):h}
-function sync(){if(manual)return;const f=state.rawFull,now=[f&&f.stock,state.raw,state.selectedStore];
+function sync(){$('up').hidden=!!state.locked;if(manual)return;const f=state.rawFull,now=[f&&f.stock,state.raw,state.selectedStore];
  if(ver&&now.every((v,i)=>v===sig[i]))return;sig=now;ver++;auto()}
 const root=document.getElementById('dosx');
 root.addEventListener('click',e=>{const b=e.target.closest('button,th');if(!b)return;
@@ -13067,6 +13068,8 @@ root.addEventListener('click',e=>{const b=e.target.closest('button,th');if(!b)re
  else if(b.dataset.a)({paste,template,demo,unduh})[b.dataset.a]()});
 ['min','tgt','max','ft','q'].forEach(i=>$(i).addEventListener('input',render));
 $('hari').addEventListener('input',()=>manual?render():auto());
+$('up').addEventListener('click',e=>{e.stopPropagation();triggerStockUpload()});
+const app=document.getElementById('app');app.style.minHeight='0';app.style.paddingTop=app.style.paddingBottom='0';
 root.hidden=false;
 window.DOSX={sync};
 sync();
