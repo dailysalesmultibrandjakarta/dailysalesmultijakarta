@@ -1,0 +1,115 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Update Sales Jakarta</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+body{margin:0;background:#eef5fa;color:#12324a;font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:12px}h1{font-size:18px;margin:0}h2{font-size:15px;margin:0 0 8px}
+.box{background:#fff;border:1px solid #d5e4ef;border-radius:12px;padding:12px;margin-bottom:12px}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+button,select,input[type=search],.file{background:#fff;color:#12324a;border:1px solid #cfdfeb;border-radius:8px;height:32px;padding:0 12px;font:700 12px "Segoe UI",system-ui,sans-serif;cursor:pointer;box-sizing:border-box}
+button.on{background:#4a86b4;color:#fff}.file{display:inline-flex;align-items:center;background:#1f2f5f;color:#fff}label.f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700}label.f>*{min-width:170px}
+.sc{overflow:auto;max-height:65vh;border:1px solid #d5e4ef;border-radius:8px;margin-top:8px}table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+th,td{padding:6px 8px;text-align:center;border-bottom:1px solid #e1ecf4;border-right:1px solid #e1ecf4;background:#fff;white-space:nowrap;min-width:64px}
+th{background:#ddeef8;position:sticky;top:0;z-index:2;white-space:normal;max-width:110px;cursor:pointer}.l{text-align:left;position:sticky;left:0;z-index:1;min-width:220px}th.l{z-index:3}
+tr.g td{background:#e6f1f9;font-weight:800;cursor:pointer}tfoot td{background:#ddeef8;font-weight:800;position:sticky;bottom:0}tfoot td.l{z-index:3}small{color:#55748c}
+</style></head><body>
+<div class="box"><div class="bar" style="justify-content:space-between"><div><h1>Report Daily Update Sales Jakarta</h1><small id="info"></small></div>
+<p><a href="portal.html">← Kembali ke portal</a></p>
+<div class="bar"><label class="file">🔄 Update Sales (upload Excel)<input type="file" accept=".xlsx" hidden onchange="load(this.files[0])"></label><button onclick="share(true)">Simpan file HTML</button><button onclick="share()">Bagikan file HTML</button><button onclick="png()">Save PNG</button><button onclick="csv()">Download CSV</button></div></div>
+<div class="bar" id="tabs" style="margin-top:10px"></div></div><div id="app"></div>
+<script>
+let DATA={"stores":[],"rows":[],"name":"","at":""};
+const REGION='REGION 5';
+const TABS=['SEMUA HP','APPLE','SAMSUNG','XIAOMI','OPPO','VIVO','OPERATOR & RC','ACC','INFINIX','TECNO','MOTOROLA','ZTE & ITEL','HUAWEI','HONOR','REALME'];
+const F0={brand:'',lob:'',tsh:'',site:'',q:'',empty:false,lvl:'lob',sort:'',dir:-1,metric:'q'};
+let F=Object.assign({tab:'SEMUA HP',open:{}},F0),CSV=[];
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),enc=s=>encodeURIComponent(s).replace(/'/g,'%27'),fmt=n=>n?n.toLocaleString('id-ID'):'&ndash;';
+function parse(wb){
+  const sheet=n=>{const k=wb.SheetNames.find(x=>x.trim().toLowerCase()===n);if(!k)throw new Error('Sheet "'+n+'" tidak ada');return XLSX.utils.sheet_to_json(wb.Sheets[k],{defval:''});};
+  const T=v=>String(v).trim(),brand={};
+  sheet('master kategori').forEach(r=>brand[T(r.article_code)]=T(r.brand_name).toUpperCase());
+  const stores=sheet('sto').filter(r=>T(r['STORE NAME'])).map(r=>[T(r['SAP CODE']),T(r['STORE NAME']),T(r['TSH (Nama KTP)']).toUpperCase(),T(r['LOB (Nama KTP)']).toUpperCase()]);
+  const rows=sheet('data sales').filter(r=>T(r['Kode Toko'])).map(r=>{
+    const cat=T(r.Kategori);let b=brand[T(r.Material)]||T(r.Deskripsi).split(' ')[0].toUpperCase();
+    if(b==='IPHONE')b='APPLE';if(b==='IFX')b='INFINIX';
+    return [T(r['Kode Toko']),T(r['Nama Toko']),T(r.TSH).toUpperCase(),cat,b,T(r['Model Type Detail']).toUpperCase(),Number(r.Qty)||0,Number(r.Omzet)||0];});
+  return {stores,rows};
+}
+async function load(f){if(!f)return;try{DATA=parse(XLSX.read(await f.arrayBuffer()));DATA.name=f.name;DATA.at=new Date().toLocaleString('id-ID');Object.assign(F,F0,{open:{}});render();}catch(e){alert('File tidak terbaca: '+e.message);}}
+function key(r){const[,,,cat,b,model]=r,t=F.tab;
+  if(t==='OPERATOR & RC')return cat==='XL'?'XL':cat==='Video Lite'?'VIDIO LITE':cat==='Repair Contract'?'REPAIR CONTRACT':null;
+  if(t==='ACC')return cat==='Aksesoris'?b:null;
+  if(cat!=='Device')return null;
+  if(t==='SEMUA HP')return b;
+  if(t==='ZTE & ITEL')return b==='ZTE'||b==='ITEL'?b:null;
+  return b===t?model:null;}
+function set(k,v){v=k==='empty'?v:decodeURIComponent(v);if(k==='tab'){F.brand='';F.sort='';}if(k==='lob'){F.tsh='';F.site='';}if(k==='tsh')F.site='';if(k==='lvl')F.open={};if(k==='sort')F.dir=F.sort===v?-F.dir:-1;F[k]=v;render();}
+function reset(){Object.assign(F,F0,{open:{}});render();}
+function toggle(k,def){k=decodeURIComponent(k);F.open[k]=!(k in F.open?F.open[k]:def);render();}
+const btn=(on,click,label)=>'<button class="'+(on?'on':'')+'" onclick="'+click+'">'+label+'</button>';
+const sel=(k,label,opts,all)=>'<label class="f">'+label+'<select onchange="set(\''+k+'\',encodeURIComponent(this.value))"><option value="">'+all+'</option>'+opts.map(o=>'<option'+(o===F[k]?' selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select></label>';
+function render(){
+  const m=F.metric==='q'?6:7,qty={},tot={},uniq=a=>[...new Set(a)].sort();
+  DATA.rows.forEach(r=>{const k=key(r);if(k===null)return;(qty[r[0]]=qty[r[0]]||{})[k]=(qty[r[0]][k]||0)+r[m];tot[k]=(tot[k]||0)+r[m];});
+  let all=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]||a.localeCompare(b));if(F.tab==='ZTE & ITEL')all=['ZTE','ITEL'];
+  const cols=all.includes(F.brand)?[F.brand]:all;
+  const map=new Map(DATA.stores.map(s=>[s[0],{code:s[0],name:s[1],tsh:s[2],lob:!s[3]||s[3]==='ARIS FACHRUDIN'?'MARDIANSAH':s[3]}]));
+  DATA.rows.forEach(r=>{if(!map.has(r[0]))map.set(r[0],{code:r[0],name:r[1],tsh:r[2]||'TANPA TSH',lob:'MARDIANSAH'});});
+  const sold=new Set(DATA.rows.map(r=>r[0]));
+  const stores=[...map.values()].filter(s=>sold.has(s.code)).map(s=>Object.assign(s,{q:qty[s.code]||{}})),q=F.q.trim().toUpperCase();
+  const byLob=stores.filter(s=>!F.lob||s.lob===F.lob),byTsh=byLob.filter(s=>!F.tsh||s.tsh===F.tsh);
+  const list=byTsh.filter(s=>(!F.site||s.name===F.site)&&(!q||(s.name+' '+s.code).toUpperCase().includes(q))&&(F.empty||cols.some(c=>s.q[c])));
+  const sum=a=>{const o={};a.forEach(s=>cols.forEach(c=>o[c]=(o[c]||0)+(s.q[c]||0)));return o;},cells=o=>cols.map(c=>'<td>'+fmt(o[c]||0)+'</td>').join('')+'<td><b>'+fmt(cols.reduce((n,c)=>n+(o[c]||0),0))+'</b></td>';
+  const cmp=(a,b)=>(F.sort?((a.q[F.sort]||0)-(b.q[F.sort]||0))*F.dir:0)||a.label.localeCompare(b.label);
+  const ths=cols.map(c=>'<th title="'+esc(c)+'" onclick="set(\'sort\',\''+enc(c)+'\')">'+esc(c)+(F.sort===c?(F.dir<0?' ▼':' ▲'):'')+'</th>').join('')+'<th>TOTAL</th>';
+  CSV=[['LOB','TSH','SITE CODE','STORE',...cols]];let body='';
+  const node=(k,def,pad,tag,label,n,o)=>{const open=k in F.open?F.open[k]:def;body+='<tr class="g" onclick="toggle(\''+enc(k)+'\','+def+')"><td class="l" style="padding-left:'+pad+'px">'+(open?'▼':'▶')+' <small>'+tag+'</small> '+esc(label)+'</td><td>'+n+'</td>'+cells(o)+'</tr>';return open;};
+  const group=(a,p)=>uniq(a.map(s=>s[p])).map(k=>{const l=a.filter(s=>s[p]===k);return{label:k,list:l,q:sum(l)};}).sort(cmp);
+  const lobs=group(list,'lob');
+  lobs.forEach(L=>{const oL=node(L.label,F.lvl!=='lob',10,'LOB',L.label,L.list.length,L.q);
+    group(L.list,'tsh').forEach(T=>{const oT=oL&&node(L.label+'|'+T.label,F.lvl==='store',28,'TSH',T.label,T.list.length,T.q);
+      T.list.map(s=>({label:s.name,s,q:s.q})).sort(cmp).forEach(({s})=>{CSV.push([s.lob,s.tsh,s.code,s.name,...cols.map(c=>s.q[c]||0)]);
+        if(oT)body+='<tr><td class="l" style="padding-left:52px"><small>'+esc(s.code)+'</small> '+esc(s.name)+'</td><td></td>'+cells(s.q)+'</tr>';});});});
+  const reg=cells(sum(stores));
+  $('tabs').innerHTML=TABS.map(t=>btn(F.tab===t,"set('tab','"+enc(t)+"')",esc(t))).join('');
+  $('info').textContent=DATA.name?DATA.name+' · dimuat '+DATA.at:'Belum ada data. Klik Update Sales.';
+  $('app').innerHTML='<div class="box bar">'+sel('brand','Brand / tipe',all,'Semua')+btn(F.metric==='q',"set('metric','q')",'Qty')+btn(F.metric==='v',"set('metric','v')",'Omzet')+'</div>'
+   +'<div class="box"><h2>Sales all region <small>'+esc(F.tab)+'</small></h2><div class="sc"><table><thead><tr><th class="l">Region</th>'+ths+'</tr></thead><tbody><tr><td class="l">'+REGION+'</td>'+reg+'</tr></tbody><tfoot><tr><td class="l">Total</td>'+reg+'</tr></tfoot></table></div></div>'
+   +'<div class="box"><h2>'+REGION+' · LOB → TSH → Store <small>'+list.length+' toko</small></h2><div class="bar">'
+   +sel('lob','LOB',uniq(stores.map(s=>s.lob)),'All')+sel('tsh','TSH',uniq(byLob.map(s=>s.tsh)),'All')+sel('site','Site desc',uniq(byTsh.map(s=>s.name)),'All ('+byTsh.length+')')
+   +'<label class="f">Search store<input type="search" placeholder="nama / kode, lalu Enter" value="'+esc(F.q)+'" onchange="set(\'q\',encodeURIComponent(this.value))"></label>'
+   +'<span class="bar" style="align-items:center">Show down to '+[['lob','LOB'],['tsh','TSH'],['store','Store']].map(([v,t])=>btn(F.lvl===v,"set('lvl','"+v+"')",t)).join('')+btn(false,'reset()','Reset')+'</span></div>'
+   +'<div class="sc"><table><thead><tr><th class="l">LOB / TSH / Store</th><th>Stores</th>'+ths+'</tr></thead><tbody>'+(body||'<tr><td class="l">Tidak ada data untuk filter ini</td></tr>')+'</tbody><tfoot><tr><td class="l">Total '+REGION+'</td><td>'+list.length+'</td>'+cells(sum(list))+'</tr></tfoot></table></div><p><small>'+(F.metric==='q'?'Qty':'Omzet')+' dari sheet Data Sales. Klik baris LOB atau TSH untuk buka/tutup, atau pakai <b>Show down to</b>. Klik judul kolom untuk mengurutkan.</small></p></div>';
+  icons();
+}
+function csv(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+CSV.map(r=>r.map(c=>{let s=String(c);if(/^[=+\-@]/.test(s)&&isNaN(c))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';}).join(',')).join('\r\n')],{type:'text/csv'}));a.download='update_sales.csv';a.click();}
+async function share(simpan){
+  const doc=document.documentElement.cloneNode(true);
+  ['tabs','info','app'].forEach(i=>doc.querySelector('#'+i).innerHTML='');
+  const sc=[...doc.querySelectorAll('script')].find(x=>x.textContent.includes('let DATA='));
+  sc.textContent=sc.textContent.replace(/let DATA=[\s\S]*?;\nconst REGION/,()=>'let DATA='+JSON.stringify(DATA).replace(/</g,'\\u003c')+';\nconst REGION');
+  const file=new File(['<!DOCTYPE html>\n'+doc.outerHTML],'update-sales.html',{type:'text/html'});
+  if(!simpan&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Update Sales'});return;}catch(e){if(e.name==='AbortError')return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+  alert((simpan?'File disimpan':'Menu bagikan tidak terbuka')+'. Cek folder Download untuk '+file.name+', lalu lampirkan sebagai Dokumen di WhatsApp atau email.');
+}
+function icons(){
+  document.querySelectorAll('#app .box h2').forEach(h=>{const b=document.createElement('button');b.textContent='📷';b.title='Capture & bagikan tabel ini';b.setAttribute('aria-label',b.title);b.className='cap';b.style.marginLeft='8px';b.onclick=()=>capture(h.parentNode);h.appendChild(b);});
+}
+async function capture(box){
+  if(!window.html2canvas)return alert('Butuh internet untuk capture');
+  const label=F.tab+(F.brand?' - '+F.brand:'')+' ('+(F.metric==='q'?'Qty':'Omzet')+')';
+  const w=Math.max(box.offsetWidth,...[...box.querySelectorAll('table')].map(t=>t.scrollWidth+32));
+  box.setAttribute('data-cap','1');
+  let c;
+  try{c=await html2canvas(box,{scale:2,windowWidth:Math.max(document.documentElement.clientWidth,w+64),backgroundColor:getComputedStyle(document.body).backgroundColor,
+    ignoreElements:e=>e.classList&&(e.classList.contains('cap')||e.classList.contains('bar')),
+    onclone:d=>{const x=d.querySelector('[data-cap]');x.style.width=w+'px';x.style.maxWidth='none';x.querySelectorAll('.sc').forEach(s=>{s.style.overflow='visible';s.style.maxHeight='none';});
+      const t=d.createElement('div');t.style.fontWeight='bold';t.textContent=label+(DATA.at?' · '+DATA.at:'');x.prepend(t);}});}
+  finally{box.removeAttribute('data-cap');}
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const file=new File([blob],label.replace(/[^A-Za-z0-9]+/g,'_')+'.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:label});return;}catch(e){if(e.name==='AbortError')return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+}
+function png(){if(!window.html2canvas)return alert('Butuh internet untuk Save PNG');html2canvas(document.body,{scale:1.5}).then(c=>{const a=document.createElement('a');a.href=c.toDataURL();a.download='update_sales.png';a.click();});}
+render();
+</script></body></html>
