@@ -3,7 +3,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f7f4f1;--c:#fff;--t:#222;--m:#6f6b70;--l:#e4e0dd;--r:#8b0000}.dark{--bg:#17131a;--c:#231e27;--t:#eee;--m:#aaa;--l:#3a333f;--r:#ff8a8a}
-*{box-sizing:border-box}[hidden]{display:none!important}html{background:#6b0000}body{margin:0;padding:8px;font:15px 'Plus Jakarta Sans',system-ui;color:var(--t)}
+*{box-sizing:border-box}[hidden]{display:none!important}html{min-height:100%;background:linear-gradient(165deg,#0f766e,#165a68 45%,#1e3a5f) fixed}body{margin:0;padding:8px;font:15px 'Plus Jakarta Sans',system-ui;color:var(--t)}
 #app{max-width:1100px;margin:auto;background:var(--bg);border-radius:18px;padding:12px;min-height:97vh}
 nav,.row,.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row{margin-top:12px}.sp{flex:1}
 button,select,input,nav a{font:inherit;font-weight:700;color:var(--t);background:var(--c);border:1px solid var(--l);border-radius:16px;padding:11px 18px;text-decoration:none;cursor:pointer}
@@ -14,11 +14,13 @@ nav .on,#cari,#pub{background:#ffcc00;border-color:#ffcc00;color:#4a0000}.chip.o
 .step i{display:inline-block;width:25px;height:25px;line-height:25px;text-align:center;border-radius:50%;background:#8b0000;color:#fff;font-style:normal;margin-right:6px}.step.ok i{background:#0d8a5f}
 #msg{color:#0d8a5f}.card{flex:1;min-width:140px;color:var(--m)}.card:first-child{background:#fff6d6;color:#6b5300}.card b{display:block;font-size:24px;color:var(--r)}
 table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:left}td+td,th+th{text-align:right}th{color:var(--r)}tr.p{cursor:pointer}tr.s{font-size:13px;color:var(--m)}
+nav .on,#cari,#pub,.chip.on,#go{background:#13756d;border-color:#13756d;color:#fff}.ico{background:#ccfbf1;border-color:#13756d}
+.card:first-child{background:#ccfbf1;color:#165a68}.card:first-child b{color:#13756d}#app{--r:#13756d}.dark #app{--r:#5eead4}.step i{background:#1e3a5f}
 </style></head><body>
 <div id="app">
-<nav><button class="on" data-v="cari">🔍 Cari Stok</button><button data-v="komp">⚖ Komparasi</button><a href="daily.html#stock">📅 Cek DOS</a><span class="sp"></span><button id="dk" aria-label="Mode gelap">🌙</button><a href="index.html">↪ Keluar</a></nav>
+<nav><button class="on" data-v="cari">🔍 Cari Stok</button><span class="sp"></span><button id="dk" aria-label="Mode gelap">🌙</button><a href="index.html">↪ Keluar</a></nav>
 <div class="box"><div class="head"><div class="ico">📦</div><div><h1 id="title">Cari stok</h1><span>Cari per produk atau kode article, lalu saring per region, territory &amp; toko/gudang.</span></div></div>
-<div class="row"><input id="q" type="search" placeholder="Nama produk / article, contoh: A07"><input id="q2" type="search" placeholder="Bandingkan dengan, contoh: A17" hidden><button id="cari">Cari stok</button></div>
+<div class="row"><input id="q" name="cari-produk" autocomplete="off" type="search" placeholder="Nama produk / article, contoh: A07"><input id="q2" type="search" placeholder="Bandingkan dengan, contoh: A17" hidden><button id="cari">Cari stok</button></div>
 <div class="row" id="steps"></div><p id="msg" role="status">Memuat…</p>
 <button id="pub" hidden>🚀 Perbarui stok dari Supabase (Admin)</button>
 <div id="login" class="row" hidden><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="go">Masuk</button></div>
@@ -47,7 +49,7 @@ async function stores(){
   try{const s=await (await fetch('update-sales.html',{cache:'no-store'})).text(),m=s.match(/let DATA=(.*?);\s*const REGION/s);
     JSON.parse(m[1]).stores.forEach(x=>info[norm(x[0])]={name:x[1],tsh:x[2]});}catch(e){}
 }
-async function load(){
+async function load(auto){
   $('msg').textContent='Mengambil data stok…';
   try{
     const bucket=sb.storage.from('data'),l=await bucket.list('',{limit:1000});if(l.error)throw l.error;
@@ -57,7 +59,7 @@ async function load(){
     await stores();
     rows=parse(XLSX.read(new Uint8Array(await res.arrayBuffer()),{type:'array',dense:true}));
     date=new Date(f.updated_at).toLocaleString('id-ID');
-    $('msg').textContent='Data dimuat dari '+f.name;$('login').hidden=true;$('main').hidden=false;render();await publish();
+    $('msg').textContent='Data dimuat dari '+f.name;$('login').hidden=true;$('main').hidden=false;render();let t;try{t=localStorage.getItem('gh_token');}catch(e){}if(!auto||t)await publish();
   }catch(e){$('msg').textContent='Gagal memuat: '+e.message;}
 }
 const N=r=>(info[r.p]||{}).name||r.p,TR=r=>r.tr||(info[r.p]||{}).tsh||'LAINNYA';
@@ -110,7 +112,12 @@ $('tbl').onclick=e=>{const t=e.target.closest('tr.p');if(t){open=open===t.datase
 $('go').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(r.error)$('msg').textContent='Login gagal: '+r.error.message;else load();};
 async function publik(){
   try{const r=await fetch('stok.json',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();rows=d.rows;info=d.info;date=d.date;$('main').hidden=false;$('msg').textContent='';render();}
-  catch(e){$('msg').textContent='Data stok belum diterbitkan admin.';}
+  catch(e){
+    $('msg').textContent='Data stok belum diterbitkan admin.';
+    if(!window.supabase||!window.XLSX)return;
+    sb=supabase.createClient(URL_SB,KEY,{auth:{storage:localStorage,storageKey:'portal-session'}});
+    const x=await sb.auth.getSession();if(x.data.session)await load(true);
+  }
 }
 $('pub').onclick=async()=>{
   if(!window.supabase||!window.XLSX){$('msg').textContent='Gagal memuat, periksa internet.';return;}
