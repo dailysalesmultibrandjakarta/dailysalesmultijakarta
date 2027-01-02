@@ -13000,6 +13000,9 @@ const $=id=>document.getElementById('dx-'+id);
 let manual=false,sig=[],ver=0;
 const buka=new Set();
 let kat='';
+/* Pilihan filter brand: sama dengan kartu Pencapaian by Brand, tanpa Lamina */
+const BRAND=['Vivo','Oppo','Samsung','Xiaomi','Apple','Infinix','Realme','Huawei','Honor','Tecno','iQoo','Sharp','ADVAN','Motorola','ZTE','ITEL','LENOVO','ASUS','NOKIA'];
+const kunciBrand=b=>normalizeBrandKey(b).replace(/\s+/g,'');
 function tsh(t){const r=!manual&&typeof state!=='undefined'&&state.raw,a=r&&r.areaByStore&&r.areaByStore[t];return a?((r.tshByArea&&r.tshByArea[a])?r.tshByArea[a]+' ('+a+')':a):'Tanpa TSH'}
 /* Toko lain yang punya stok barang sama: se-TSH dulu, lalu yang kelebihan stoknya paling banyak */
 function donor(all){const tgt=num($('tgt').value),by=new Map();
@@ -13020,8 +13023,8 @@ function calc(d){const hr=hariPakai(),avg=Math.max(d.jual,0)/hr,dos=avg>0?Math.m
  return{...d,avg,dos,status,order:Math.max(0,Math.ceil(num($('tgt').value)*avg-d.stok-1e-9))}}
 function render(){
  $('ft').closest('#dosx').classList.toggle('satu',new Set(data.map(d=>d.toko)).size<2);
- const perKat=data.filter(d=>!kat||d.kat===kat),merek=[...new Set(perKat.map(d=>d.brand))].sort(),pilih=merek.includes($('brand').value)?$('brand').value:'';
- $('brand').innerHTML='<option value="">Semua brand</option>'+merek.map(m=>`<option>${esc(m)}</option>`).join('');$('brand').value=pilih;
+ const perKat=data.filter(d=>!kat||d.kat===kat),ada=new Set(perKat.map(d=>d.brand)),merek=BRAND.filter(b=>ada.has(kunciBrand(b))),pilih=merek.some(m=>kunciBrand(m)===$('brand').value)?$('brand').value:'';
+ $('brand').innerHTML='<option value="">Semua brand</option>'+merek.map(m=>`<option value="${kunciBrand(m)}">${m}</option>`).join('');$('brand').value=pilih;
  const all=perKat.filter(d=>!pilih||d.brand===pilih).map(calc);all.forEach(d=>d.tsh=tsh(d.toko));donor(all);const t=$('ft').value,base=all.filter(d=>!t||d.toko===t);
  $('kpi').innerHTML=Object.keys(ST).map(s=>`<button style="--w:${ST[s]}" class="${fs===s?'on':''}" data-s="${s}">${s}<b>${base.filter(d=>d.status===s).length}</b></button>`).join('');
  const g={};all.forEach(d=>{const o=g[d.toko]||(g[d.toko]={s:0,a:0,k:0,o:0});o.s+=Math.max(d.stok,0);o.a+=d.avg;o.o+=d.order;if(d.status==='Habis'||d.status==='Kritis')o.k++});
@@ -13054,7 +13057,7 @@ function auto(){
  const master=(f.stockSales||{}).name||{};
  const cat=(f.stockSales||{}).cat||{},mb=(f.stockSales||{}).brand||{},sb={};
  S.rows.forEach(r=>{if(r[3]&&r[3]!=='LAINNYA')sb[r[1]]=r[3]});
- data.forEach(d=>d.brand=String(sb[d.art]||mb[d.art]||'LAINNYA').trim().toUpperCase());
+ data.forEach(d=>d.brand=kunciBrand(mb[d.art]||sb[d.art]||'LAINNYA'));
  data.forEach(d=>{d.barang=nama[d.art]||master[d.art]||'Artikel '+d.art;d.kat=cat[d.art]||(stkIsDev(S,d.art,d.barang)?'Device':'Accessories')});
  const lama=$('ft').value,list=[...new Set(data.map(d=>d.toko))].sort();
  $('ft').innerHTML='<option value="">Semua toko</option>'+list.map(t=>`<option>${esc(t)}</option>`).join('');
