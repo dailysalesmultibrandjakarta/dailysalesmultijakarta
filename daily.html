@@ -4975,6 +4975,7 @@ function render(){
   document.getElementById('app').innerHTML = buildAppHTML();
   try{ applyCompare(); }catch(e){ console.warn('applyCompare',e); }
   try{ enhancePctPills(); }catch(e){}
+  if (window.DOSX) try{ window.DOSX.sync(); }catch(e){ console.warn('DOS', e); }
   if (focusKey){
     const el = document.querySelector('[data-focuskey="'+CSS.escape(focusKey)+'"]');
     if (el){
@@ -10875,7 +10876,7 @@ function buildAppHTML(){
 
   const d = computeDerived();
   if (STOCK_ONLY) return '<a href="portal.html" style="display:inline-block;margin:0 0 8px;color:var(--text-mid);font-weight:800;text-decoration:none;">&#8592; Menu</a>'
-    + renderHeader(d) + renderEmptyBanner() + renderStockCard(d);
+    + renderHeader(d) + renderEmptyBanner();
   return renderHeader(d)
     + renderEmptyBanner()
     + '<div class="row1">' + renderKPI(d) + renderCategoryCard(d) + renderWeeklyCard(d) + '</div>'
@@ -12944,6 +12945,131 @@ render();
   window.addEventListener('resize', later);
   if (document.fonts) document.fonts.ready.then(later);
   later();
+})();
+</script>
+<!-- DASHBOARD DOS (slide Daily Of Stock, daily.html#stock) -->
+<style>
+#dosx{max-width:1100px;margin:8px auto 0;padding:0 10px 80px;font-size:14px}#dosx h2{font-size:16px;margin:0 0 10px}
+#dosx .c{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-top:12px}
+#dosx .r{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+#dosx button,#dosx input,#dosx select,#dosx textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;max-width:100%}
+#dosx button{cursor:pointer;font-weight:700}#dosx .p{background:#0b7f74;color:#fff}#dosx summary{cursor:pointer;font-weight:700}
+#dosx textarea{width:100%;height:110px;margin:8px 0}#dosx label{font-size:12px;color:var(--muted);display:grid;gap:3px}#dosx label input{width:130px}
+#dosx .k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+#dosx .k button{text-align:left;border-left:6px solid var(--w)}#dosx .k b{display:block;font-size:22px}#dosx .k button.on{outline:2px solid #0b7f74}
+#dosx .s{overflow:auto;max-height:460px}#dosx table{width:100%;border-collapse:collapse;white-space:nowrap}
+#dosx th{background:#1f2f5f;color:#fff;position:sticky;top:0;cursor:pointer}#dosx th,#dosx td{padding:7px 9px;border:1px solid var(--border);text-align:right}
+#dosx th:nth-child(-n+2),#dosx td:nth-child(-n+2){text-align:left}#dosx .t{padding:2px 8px;border-radius:20px;color:#fff;font-weight:700;font-size:12px}
+#dosx .m{color:var(--muted);font-size:12px}
+</style>
+<div id="dosx" hidden>
+<div class="m">DOS = stok ÷ rata-rata terjual per hari</div>
+<div id="dx-msg" role="status" style="margin-top:8px;font-weight:700"></div><section class="c"><h2>Atur perhitungan</h2><div class="r">
+<label>Data penjualan (hari)<input id="dx-hari" type="number" min="1" value="30"></label>
+<label>Kritis jika DOS di bawah<input id="dx-min" type="number" min="0" value="7"></label>
+<label>Target DOS order<input id="dx-tgt" type="number" min="0" value="14"></label>
+<label>Berlebih jika DOS di atas<input id="dx-max" type="number" min="0" value="30"></label></div></section>
+
+<div class="k" id="dx-kpi"></div>
+
+<section class="c"><h2>Ringkasan per toko</h2><div class="s"><table id="dx-toko"></table></div></section>
+
+<section class="c"><h2>Detail barang</h2><div class="r">
+<select id="dx-ft" aria-label="Toko"></select><input id="dx-q" placeholder="Cari barang">
+<button data-a="unduh">Unduh hasil (Excel)</button></div>
+<div class="s" style="margin-top:8px"><table id="dx-det"></table></div>
+<div class="m">Saran order = (target DOS × rata-rata per hari) − stok, dibulatkan ke atas.</div></section>
+<details class="c"><summary>Pakai data sendiri (tempel atau pilih file)</summary>
+<div class="m">Siapkan 4 kolom: <b>Toko, Barang, Stok, Terjual</b>. Pilih file Excel/CSV, atau salin dari Excel (beserta judul kolom) lalu tempel di kotak.</div>
+<textarea id="dx-tx" placeholder="Toko	Barang	Stok	Terjual"></textarea>
+<div class="r"><button class="p" data-a="paste">Hitung DOS</button>
+<label>Atau pilih file<input type="file" id="dx-fl" accept=".xlsx,.xls,.csv" style="width:230px"></label>
+<button data-a="template">Unduh template</button><button data-a="demo">Lihat contoh</button></div>
+<div class="r" style="margin-top:8px"><button data-a="auto">Kembali ke data otomatis</button></div></details>
+
+</div>
+<script>
+if (location.hash === '#stock') (function(){
+const $=id=>document.getElementById('dx-'+id);
+let manual=false,sig=[],ver=0;
+const ST={Habis:'#b91c1c',Kritis:'#ea580c',Aman:'#15803d',Berlebih:'#2563eb','Tidak laku':'#6b7280'};
+let data=[],fs='',sk='dos',dir=1,view=[];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=(n,d=0)=>n===Infinity?'-':n.toLocaleString('id-ID',{maximumFractionDigits:d});
+function num(v){if(typeof v==='number')return v;let s=String(v??'').trim();if(s===''||s==='-')return 0;
+ if(/^-?\d{1,3}([.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');else s=s.replace(',','.');return Number(s)}
+function load(rows){
+ const al={toko:/toko|store|cabang|outlet/i,barang:/barang|item|produk|tipe|artikel|deskripsi/i,stok:/stok|stock/i,jual:/terjual|jual|sales|sold|qty/i};
+ let h=-1,ix={};
+ for(let i=0;i<Math.min(rows.length,10)&&h<0;i++){const used=[],m={};
+  for(const k in al){const j=rows[i].findIndex((c,n)=>!used.includes(n)&&al[k].test(String(c)));if(j>=0){m[k]=j;used.push(j)}}
+  if('barang'in m&&'stok'in m&&'jual'in m){h=i;ix=m}}
+ if(h<0){$('msg').textContent='Judul kolom tidak terbaca. Gunakan: Toko, Barang, Stok, Terjual.';return}
+ const map=new Map();let bad=0;
+ rows.slice(h+1).forEach(r=>{const b=String(r[ix.barang]??'').trim();if(!b)return;
+  const t=String(r[ix.toko]??'').trim()||'Tanpa nama toko',s=num(r[ix.stok]),j=num(r[ix.jual]);
+  if(isNaN(s)||isNaN(j)){bad++;return}
+  const key=t+'|'+b,o=map.get(key)||{toko:t,barang:b,stok:0,jual:0};o.stok+=s;o.jual+=j;map.set(key,o)});
+ data=[...map.values()];fs='';
+ $('ft').innerHTML='<option value="">Semua toko</option>'+[...new Set(data.map(d=>d.toko))].sort().map(t=>`<option>${esc(t)}</option>`).join('');
+ $('msg').textContent=data.length+' barang berhasil dihitung'+(bad?`, ${bad} baris dilewati karena angkanya tidak terbaca`:'')+'.';
+ render()}
+function calc(d){const hr=hariPakai(),avg=Math.max(d.jual,0)/hr,dos=avg>0?Math.max(d.stok,0)/avg:Infinity;
+ const status=avg===0?(d.stok>0?'Tidak laku':'Habis'):d.stok<=0?'Habis':dos<num($('min').value)?'Kritis':dos>num($('max').value)?'Berlebih':'Aman';
+ return{...d,avg,dos,status,order:Math.max(0,Math.ceil(num($('tgt').value)*avg-d.stok-1e-9))}}
+function render(){
+ const all=data.map(calc),t=$('ft').value,base=all.filter(d=>!t||d.toko===t);
+ $('kpi').innerHTML=Object.keys(ST).map(s=>`<button style="--w:${ST[s]}" class="${fs===s?'on':''}" data-s="${s}">${s}<b>${base.filter(d=>d.status===s).length}</b></button>`).join('');
+ const g={};all.forEach(d=>{const o=g[d.toko]||(g[d.toko]={s:0,a:0,k:0,o:0});o.s+=Math.max(d.stok,0);o.a+=d.avg;o.o+=d.order;if(d.status==='Habis'||d.status==='Kritis')o.k++});
+ $('toko').innerHTML='<tr><th>Toko</th><th>Stok</th><th>Terjual/hari</th><th>DOS</th><th>Barang habis/kritis</th><th>Saran order</th></tr>'+Object.keys(g).sort().map(n=>{const o=g[n];return`<tr><td>${esc(n)}</td><td>${fmt(o.s)}</td><td style="text-align:right">${fmt(o.a,1)}</td><td>${fmt(o.a?o.s/o.a:Infinity,1)}</td><td>${o.k}</td><td>${fmt(o.o)}</td></tr>`}).join('');
+ const q=$('q').value.toLowerCase();
+ view=base.filter(d=>(!fs||d.status===fs)&&d.barang.toLowerCase().includes(q)).sort((a,b)=>{const x=a[sk],y=b[sk];return dir*(typeof x==='string'?x.localeCompare(y):x===y?0:x>y?1:-1)});
+ const cols=[['toko','Toko'],['barang','Barang'],['stok','Stok'],['jual','Terjual'],['avg','Per hari'],['dos','DOS (hari)'],['status','Status'],['order','Saran order']];
+ $('det').innerHTML='<tr>'+cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')+'</tr>'+(view.slice(0,300).map(d=>`<tr><td>${esc(d.toko)}</td><td>${esc(d.barang)}</td><td>${fmt(d.stok)}</td><td>${fmt(d.jual)}</td><td>${fmt(d.avg,2)}</td><td><b>${fmt(d.dos,1)}</b></td><td><span class="t" style="background:${ST[d.status]}">${d.status}</span></td><td>${fmt(d.order)}</td></tr>`).join('')||'<tr><td colspan="8">Belum ada data untuk ditampilkan.</td></tr>')+(view.length>300?`<tr><td colspan="8">Menampilkan 300 dari ${fmt(view.length)} baris. Pilih toko atau cari barang; unduhan Excel berisi semuanya.</td></tr>`:'')}
+function paste(){manual=true;const L=$('tx').value.split(/\r?\n/).filter(x=>x.trim());if(!L.length){$('msg').textContent='Kotak masih kosong. Tempel data dulu.';return}
+ const sep=L[0].includes('\t')?'\t':L[0].includes(';')?';':',';load(L.map(l=>l.split(sep)))}
+const noLib=()=>{if(window.XLSX)return false;$('msg').textContent='Fitur file butuh internet. Muat ulang halaman, atau pakai cara tempel.';return true};
+$('fl').onchange=async e=>{const f=e.target.files[0];if(!f||noLib())return;manual=true;
+ try{const wb=XLSX.read(await f.arrayBuffer());load(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}))}
+ catch(x){$('msg').textContent='File tidak bisa dibaca. Simpan sebagai .xlsx lalu coba lagi.'}e.target.value=''};
+function save(aoa,name){if(noLib())return;const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'DOS');XLSX.writeFile(wb,name)}
+function template(){save([['Toko','Barang','Stok','Terjual']],'template_dos.xlsx')}
+function unduh(){if(!view.length){$('msg').textContent='Belum ada hasil untuk diunduh.';return}
+ save([['Toko','Barang','Stok','Terjual','Per hari','DOS','Status','Saran order'],...view.map(d=>[d.toko,d.barang,d.stok,d.jual,+d.avg.toFixed(2),d.dos===Infinity?'-':+d.dos.toFixed(1),d.status,d.order])],'hasil_dos.xlsx')}
+function demo(){manual=true;load([['Toko','Barang','Stok','Terjual'],['Toko A','HP Contoh 1',4,30],['Toko A','HP Contoh 2',0,12],['Toko A','Charger Contoh',90,45],['Toko B','HP Contoh 1',15,30],['Toko B','HP Contoh 2',8,0]])}
+/* Data otomatis: stok (Stock.xlsx / sheet Stock) + penjualan dari Master Data situs */
+function auto(){
+ const f=typeof state!=='undefined'&&state.rawFull,S=f&&f.stock;
+ if(!S||!S.rows||!S.rows.length){data=[];$('msg').textContent='Menunggu data stok dimuat. Jika tidak muncul, pastikan Stock.xlsx sudah diunggah.';render();return}
+ const end=f.date_max,span=calendarDaysInclusive(f.date_min,end),isi=Math.max(1,Math.floor(num($('hari').value))||30),hari=Math.min(isi,span);
+ const start=addDaysISO(end,-(hari-1)),toko={},scope=new Set(),nama={},map=new Map();
+ Object.keys(f.sapCodes||{}).forEach(d=>toko[f.sapCodes[d]]=d);
+ ((state.raw||f).stores||[]).forEach(s=>{if(!state.selectedStore||s.site_desc===state.selectedStore)scope.add(s.site_desc)});
+ const ambil=(t,art)=>{const k=t+'|'+art;let o=map.get(k);if(!o)map.set(k,o={toko:t,art,barang:'',stok:0,jual:0});return o};
+ S.rows.forEach(r=>{if(r[2])nama[r[1]]=r[2];const t=toko[r[0]];if(t&&scope.has(t))ambil(t,r[1]).stok+=r[4]});
+ (S.sold||[]).forEach(r=>{if(r[0]>=start&&r[0]<=end&&scope.has(r[1]))ambil(r[1],r[2]).jual+=r[3]});
+ data=[...map.values()].filter(d=>d.stok>0||d.jual>0);
+ data.forEach(d=>d.barang=nama[d.art]||'Artikel '+d.art);
+ const lama=$('ft').value,list=[...new Set(data.map(d=>d.toko))].sort();
+ $('ft').innerHTML='<option value="">Semua toko</option>'+list.map(t=>`<option>${esc(t)}</option>`).join('');
+ $('ft').value=list.includes(lama)?lama:'';
+ $('msg').textContent=`Data otomatis: penjualan ${hari} hari (${start} s/d ${end})`+(S.date?`, stok per ${S.date}`:'')+(isi>span?`. Data penjualan baru tersedia ${span} hari.`:'.');
+ render()}
+/* calc() membagi dengan isian hari; samakan dengan jumlah hari yang benar-benar dipakai */
+function hariPakai(){const f=!manual&&typeof state!=='undefined'&&state.rawFull,h=Math.max(num($('hari').value)||30,1);return f&&f.date_min?Math.min(h,calendarDaysInclusive(f.date_min,f.date_max)):h}
+function sync(){if(manual)return;const f=state.rawFull,now=[f&&f.stock,state.raw,state.selectedStore];
+ if(ver&&now.every((v,i)=>v===sig[i]))return;sig=now;ver++;auto()}
+const root=document.getElementById('dosx');
+root.addEventListener('click',e=>{const b=e.target.closest('button,th');if(!b)return;
+ if(b.dataset.s){fs=fs===b.dataset.s?'':b.dataset.s;render()}
+ else if(b.dataset.k){dir=sk===b.dataset.k?-dir:1;sk=b.dataset.k;render()}
+ else if(b.dataset.a==='auto'){manual=false;ver=0;sync()}
+ else if(b.dataset.a)({paste,template,demo,unduh})[b.dataset.a]()});
+['min','tgt','max','ft','q'].forEach(i=>$(i).addEventListener('input',render));
+$('hari').addEventListener('input',()=>manual?render():auto());
+root.hidden=false;
+window.DOSX={sync};
+sync();
 })();
 </script>
 </body>
