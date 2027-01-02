@@ -20,6 +20,7 @@ nav .on,#cari,#pub,.chip.on,#go{background:#13756d;border-color:#13756d;color:#f
 .toko{background:var(--c);border:1px solid var(--l);border-left:4px solid #13756d;border-radius:16px;padding:14px}.toko header{display:flex;justify-content:space-between;gap:8px}.toko small{color:var(--m)}
 .qty{background:#fff6d6;color:#13756d;border-radius:10px;padding:8px 16px;font-weight:800;font-size:18px;align-self:start}.minta{padding:5px 12px;border-radius:10px;border-color:#13756d;color:var(--r);margin-top:8px}
 .item{font-size:13px;color:var(--m);padding-top:4px}.items{border-top:1px dashed var(--l);margin-top:10px;padding-top:6px}
+body{padding:0}#app{max-width:none;border-radius:0;min-height:100vh;padding:10px}
 </style></head><body>
 <div id="app">
 <nav><button class="on" data-v="cari">🔍 Cari Stok</button><span class="sp"></span><button id="dk" aria-label="Mode gelap">🌙</button><a href="index.html">↪ Keluar</a></nav>
@@ -27,14 +28,14 @@ nav .on,#cari,#pub,.chip.on,#go{background:#13756d;border-color:#13756d;color:#f
 <div class="row"><input id="q" name="cari-produk" autocomplete="off" type="search" placeholder="Nama produk / article, contoh: A07"><input id="q2" type="search" placeholder="Bandingkan dengan, contoh: A17" hidden><button id="cari">Cari stok</button></div>
 <div class="row" id="steps"></div><p id="msg" role="status">Memuat…</p>
 <button id="pub" hidden>🚀 Perbarui stok dari Supabase (Admin)</button>
-<div id="login" class="row" hidden><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="go">Masuk</button></div>
-<div id="main" hidden><div class="row" id="rg"></div><p class="hint">Bisa pilih lebih dari satu territory.</p><div class="row" id="tr"></div>
-<div class="row"><select id="brand"></select><select id="store"></select></div><div class="row" id="sum"></div><div id="hasil" hidden></div><div class="box" id="wrap"><table id="tbl"></table></div></div></div></div>
+<div id="login" class="row" hidden></div>
+<div id="main" hidden><div id="rg" hidden></div><p class="hint">Bisa pilih lebih dari satu territory.</p><div class="row" id="tr"></div>
+<div class="row" id="kat"></div><div class="row"><select id="brand"></select><select id="store"></select></div><div class="row" id="sum"></div><div id="hasil" hidden></div><div class="box" id="wrap"><table id="tbl"></table></div></div></div></div>
 <script>
 const URL_SB='https://uhjbwnjgsntfzpyodgrz.supabase.co',KEY='sb_publishable_vTIDrou2-E4ShGh-6Pz-rw_YE-_-2xN';
 const FILES=['Stock.xlsx','Master_Data_Area_Pak_Aris.xlsx'];
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),fmt=n=>n.toLocaleString('id-ID');
-let sb,rows=[],info={},rg='',trs=new Set(),view='cari',open='',date='-';
+let sb,rows=[],info={},rg='',trs=new Set(),view='cari',open='',date='-',ver='';
 const norm=v=>String(v==null?'':v).trim().toUpperCase().replace(/\.0$/,'');
 function parse(wb){
   const sn=wb.SheetNames.find(n=>n.trim().toLowerCase()==='stock')||wb.SheetNames.find(n=>/stock/i.test(n)&&!/target/i.test(n));
@@ -62,11 +63,15 @@ async function load(auto){
     const res=await fetch(u.data.signedUrl,{cache:'no-store'});if(!res.ok)throw new Error('Unduh gagal '+res.status);
     await stores();
     rows=parse(XLSX.read(new Uint8Array(await res.arrayBuffer()),{type:'array',dense:true}));
-    date=new Date(f.updated_at).toLocaleString('id-ID');
+    date=new Date(f.updated_at).toLocaleString('id-ID');ver=f.updated_at;
     $('msg').textContent='Data dimuat dari '+f.name;$('login').hidden=true;$('main').hidden=false;render();let t;try{t=localStorage.getItem('gh_token');}catch(e){}if(!auto||t)await publish();
   }catch(e){$('msg').textContent='Gagal memuat: '+e.message;}
 }
 const N=r=>(info[r.p]||{}).name||r.p,TR=r=>r.tr||(info[r.p]||{}).tsh||'LAINNYA';
+const DEV=/\d+\s*\/\s*\d+\s*GB|\b\d{1,2}\s*\/\s*(?:16|32|64|128|256|512|1024)\b|IPHONE|IPAD|SMARTPHONE/i;
+const ACC=/\b(CASE|CASES|CASING|SOFTCASE|HARDCASE|COVER|BUMPER|POUCH|TEMPERED|TEMPER|TG|SCREEN|PROTECTOR|ANTI\s*GORES|GARSKIN|SKIN|CHARGER|ADAPTER|ADAPTOR|CABLE|KABEL|HOLDER|POWER\s*BANK|POWERBANK|EARPHONE|EARBUDS|HEADSET|HEADPHONE|HANDSFREE|TWS|STRAP|LANYARD|BAND|STAND|MOUSE|KEYBOARD|SPEAKER|MAGSAFE|BATTERY|BATERAI|LCD|VOUCHER|PERDANA|STYLUS|SMARTWATCH|WATCH)\b/i;
+const KAT=r=>DEV.test(r.name)&&!ACC.test(r.name)?'Device':'Aksesoris';
+let kat='';
 function fill(el,label,list){const v=el.value;el.innerHTML='<option value="">'+label+'</option>'+[...new Set(list)].sort().map(x=>'<option>'+esc(x)+'</option>').join('');el.value=v;if(el.selectedIndex<0)el.value='';}
 const chip=(k,v,label,on)=>'<button class="chip'+(on?' on':'')+'" data-'+k+'="'+esc(v)+'">'+esc(label)+'</button>';
 const total=a=>a.reduce((n,r)=>n+r.q,0),match=(r,q)=>(r.art+' '+r.name.toUpperCase()).includes(q);
@@ -76,6 +81,8 @@ function render(){
   let a=rows.filter(r=>!rg||r.rg===rg);
   $('tr').innerHTML=chip('t','','Semua Territory',!trs.size)+[...new Set(a.map(TR))].sort().map(x=>chip('t',x,x,trs.has(x))).join('');
   a=a.filter(r=>!trs.size||trs.has(TR(r)));
+  $('kat').innerHTML=[['','Semua'],['Device','📱 Device'],['Aksesoris','🎧 Aksesoris']].map(k=>chip('k',k[0],k[1],k[0]===kat)).join('');
+  a=a.filter(r=>!kat||KAT(r)===kat);
   fill($('brand'),'Semua brand',a.map(r=>r.brand));fill($('store'),'Semua toko/gudang',a.map(N));
   const b=$('brand').value,s=$('store').value,q=$('q').value.trim().toUpperCase(),q2=$('q2').value.trim().toUpperCase();
   a=a.filter(r=>(!b||r.brand===b)&&(!s||N(r)===s));
@@ -112,7 +119,7 @@ async function publish(){
   const url='https://api.github.com/repos/dailysalesmultibrandjakarta/dailysalesmultijakarta/contents/stok.json',h={Authorization:'Bearer '+t,Accept:'application/vnd.github+json'};
   const g=await fetch(url,{headers:h,cache:'no-store'});if(!g.ok&&g.status!==404)return fail(g.status);
   const sha=g.ok?(await g.json()).sha:undefined;
-  let bin='';new TextEncoder().encode(JSON.stringify({date,rows,info})).forEach(c=>bin+=String.fromCharCode(c));
+  let bin='';new TextEncoder().encode(JSON.stringify({date,ver,rows,info})).forEach(c=>bin+=String.fromCharCode(c));
   const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'Update stok '+date,content:btoa(bin),sha})});
   if(!r.ok)return fail(r.status);
   try{localStorage.setItem('gh_token',t);}catch(e){}
@@ -120,15 +127,29 @@ async function publish(){
 }
 function fail(c){try{localStorage.removeItem('gh_token');}catch(e){}$('msg').textContent='Gagal menerbitkan (kode '+c+'). Periksa token.';}
 $('q').oninput=$('q2').oninput=$('brand').onchange=$('store').onchange=$('cari').onclick=render;
+$('kat').onclick=e=>{if(e.target.dataset.k!==undefined){kat=e.target.dataset.k;$('brand').value='';render();}};
 $('rg').onclick=e=>{if(e.target.dataset.r!==undefined){rg=e.target.dataset.r;trs.clear();render();}};
 $('tr').onclick=e=>{const t=e.target.dataset.t;if(t===undefined)return;if(!t)trs.clear();else if(!trs.delete(t))trs.add(t);render();};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));$('q2').hidden=view!=='komp';$('title').textContent=view==='komp'?'Komparasi stok':'Cari stok';render();});
 $('dk').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('dark',d?'1':'');}catch(e){}};
 try{if(localStorage.getItem('dark'))document.documentElement.classList.add('dark');}catch(e){}
 $('tbl').onclick=e=>{const t=e.target.closest('tr.p');if(t){open=open===t.dataset.a?'':t.dataset.a;render();}};
-$('go').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(r.error)$('msg').textContent='Login gagal: '+r.error.message;else load();};
+function formLogin(){
+  $('login').innerHTML='<input id="em" type="email" autocomplete="username" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="go">Masuk</button>';
+  $('login').hidden=false;$('go').onclick=masuk;
+}
+const masuk=async()=>{const r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(r.error)$('msg').textContent='Login gagal: '+r.error.message;else{$('login').innerHTML='';load();}};
+async function cekBaru(){
+  if(!localStorage.getItem('gh_token')||!window.supabase||!window.XLSX)return;
+  sb=supabase.createClient(URL_SB,KEY,{auth:{storage:localStorage,storageKey:'portal-session'}});
+  if(!(await sb.auth.getSession()).data.session)return;
+  const l=await sb.storage.from('data').list('',{limit:1000});
+  const f=FILES.map(n=>(l.data||[]).find(x=>x.name===n)).find(Boolean);
+  if(f&&f.updated_at!==ver)await load(true);
+}
 async function publik(){
-  try{const r=await fetch('stok.json',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();rows=d.rows;info=d.info;date=d.date;$('main').hidden=false;$('msg').textContent='';render();}
+  try{const r=await fetch('stok.json',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();rows=d.rows;info=d.info;date=d.date;ver=d.ver||'';$('main').hidden=false;$('msg').textContent='';render();
+    cekBaru().catch(()=>{});}
   catch(e){
     $('msg').textContent='Data stok belum diterbitkan admin.';
     if(!window.supabase||!window.XLSX)return;
@@ -139,8 +160,8 @@ async function publik(){
 $('pub').onclick=async()=>{
   if(!window.supabase||!window.XLSX){$('msg').textContent='Gagal memuat, periksa internet.';return;}
   sb=sb||supabase.createClient(URL_SB,KEY,{auth:{storage:localStorage,storageKey:'portal-session'}});
-  const s=await sb.auth.getSession();if(s.data.session)load();else{$('login').hidden=false;$('msg').textContent='Admin: masuk sekali dengan akun Supabase.';}
+  const s=await sb.auth.getSession();if(s.data.session)load();else{formLogin();$('msg').textContent='Admin: masuk sekali dengan akun Supabase.';}
 };
-try{if(location.hash==='#admin')localStorage.setItem('admin','1');$('pub').hidden=!(localStorage.getItem('admin')||localStorage.getItem('gh_token'));}catch(e){}
+try{$('pub').hidden=location.hash!=='#admin';}catch(e){}
 publik();
 </script></body></html>
